@@ -1,0 +1,44 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  margin: 0;
+  padding: 16px;
+  background: #dd3f3f;
+  color: #202020;
+  font: 1rem/1.45 system-ui, sans-serif;
+}
+
+main {
+  width: 800px;
+  max-width: 100%;
+}
+
+h1, h2, p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 1.5rem;
+}
+
+.camera-view {
+  position: relative;
+  margin: 8px 0;
+}
+
+#preview {
+  aspect-ratio: 4 / 3;
+  background: #202020;
+}
+
+#preview canvas {
+  display: block;
+  width: 100% !important;
+  height: auto !important;
+}
