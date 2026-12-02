@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 200">
+  <title>Completing an activity sounds the date's note</title>
+  <rect x="12" y="15" width="336" height="170" rx="10" fill="#fcfaf3"/>
+  <rect x="34" y="54" width="292" height="91" rx="6" fill="#f1f4ee" stroke="#7a8979"/>
+  <text x="51" y="77" text-anchor="start" fill="#344338" font-family="Arial, sans-serif" font-size="13">Tuesday, November 3</text>
+  <rect x="52" y="95" width="20" height="20" rx="2" fill="#5287b3"/>
+  <text x="81" y="109" text-anchor="start" fill="#344338" font-family="Arial, sans-serif" font-size="13">Wash this bowl</text>
+  <rect x="202" y="89" width="101" height="30" rx="4" fill="#dcebdd" stroke="#315642"/>
+  <text x="252" y="108" text-anchor="middle" fill="#344338" font-family="Arial, sans-serif" font-size="13">Done ✓</text>
+  <text x="180" y="162" text-anchor="middle" fill="#344338" font-family="Arial, sans-serif" font-size="12">The date plays Mi.</text>
+</svg>

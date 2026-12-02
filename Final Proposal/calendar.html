@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Focus Mosaic | Calendar</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="sketch.js" defer></script>
+</head>
+<body>
+  <header>
+    <p><a href="index.html">← Final Proposal</a></p>
+    <h1>Focus Mosaic</h1>
+    <p>A color and sound calendar for remembering everyday activities</p>
+  </header>
+  <main>
+    <section aria-labelledby="calendar-title">
+      <div class="calendar-toolbar">
+        <h2 id="calendar-title"></h2>
+        <div class="controls">
+          <button id="previous-month" type="button" aria-label="Previous month">←</button>
+          <button id="today" type="button">Today</button>
+          <button id="next-month" type="button" aria-label="Next month">→</button>
+          <button id="play-month" type="button" disabled>Play month</button>
+        </div>
+      </div>
+      <p id="playback-help" class="hint">Add and complete activities to play the month.</p>
+      <div id="calendar" class="calendar" aria-label="Choose a calendar date"></div>
+    </section>
+
+    <div class="workspace">
+      <section aria-labelledby="color-title">
+        <h2 id="color-title">Pick an activity color</h2>
+        <div class="controls">
+          <button id="camera" type="button">Open camera</button>
+          <button id="snapshot" type="button" hidden>Capture frame</button>
+        </div>
+        <label class="field">Or choose a photo
+          <input id="photo" type="file" accept="image/*">
+        </label>
+        <video id="video" autoplay playsinline muted hidden></video>
+        <canvas id="color-image" aria-label="Image for color sampling" hidden></canvas>
+        <p id="image-help" class="hint">To sample a color, click a spot in the photo or use the color picker.</p>
+      </section>
+
+      <section aria-labelledby="selected-date">
+        <h2 id="selected-date"></h2>
+        <form id="activity-form">
+          <label class="field">Activity
+            <input id="activity" name="activity" required maxlength="100" placeholder="Wash this bowl">
+          </label>
+          <label class="field color-field">Color <input id="activity-color" type="color" value="#5287b3"></label>
+          <button type="submit">Add activity</button>
+        </form>
+        <ul id="activities" class="activities"></ul>
+      </section>
+    </div>
+    <p id="status" role="status"></p>
+  </main>
+</body>
+</html>

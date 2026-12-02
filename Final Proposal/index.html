@@ -11,43 +11,61 @@
     <p>Creative Coding · Final Proposal · November 25, 2026</p>
     <h1>Focus Mosaic</h1>
     <p>Yuwei Zhang</p>
-    <p>A screen mosaic controlled by physical tiles</p>
+    <p>A color and sound calendar for remembering everyday activities</p>
   </header>
   <main>
+    <p><a class="demo-link" href="calendar.html">Open the calendar prototype ↗</a></p>
+
     <section>
       <h2>What I am revisiting</h2>
-      <p>In my Week 8 Self Portrait, I turned a live webcam image into a grid of colored squares and used clicks to pick a color from the image. I want to make a new work in response to that sketch. This time, a color picked from a real object becomes a single square in a larger mosaic. I am also drawing on Week 7's mapping between physical positions and digital visuals and Week 10's use of visual parts to trigger sounds.</p>
+      <p>In my Week 8 Self Portrait, I turned a live camera image into a grid of colored squares and clicked a spot to choose its color. I want to make a new work in response to that sketch. This time, I will take a color from an everyday object and use it to remember an activity. I am also building on my Week 10 sound instrument, where different parts of the image triggered different sounds.</p>
     </section>
 
     <section>
       <h2>What I want to make</h2>
-      <p>Focus Mosaic is a desktop tool people with ADHD who may want a clearer way to start a task or return to it after an interruption. If I need to wash a bowl, I show the bowl to a webcam and choose a small area on its surface. The program samples one representative color from that area and assigns it to a blank 3D-printed tile along with the action “wash this bowl.” The bowl becomes one solid blue square. When I slide the tile into Now, the screen shows that square and the current action. If I pause, moving the tile to Pause keeps both visible so I can return to the same step.</p>
-      <p>When I finish, I place the tile in a rectangular dock with eight rows and eight columns. Each physical slot matches one cell in the 8×8 screen mosaic. A tile fills exactly one screen cell with its solid color. Moving the tile moves the colored square and changes its musical position.</p>
-      <p>The eight rows play Do, Re, Mi, Fa, Sol, La, Ti, and high Do from bottom to top. The eight columns are beats, played from left to right. I can put the blue bowl tile in the first beat on the Fa row, or move it to the third beat on the Sol row. I can rearrange the same tiles to make a different melody. In the first version, each beat plays one note and an empty column is a rest. The board stays quiet during a task. Pressing Play starts the melody and lights up the squares as they sound.</p>
+      <p>Focus Mosaic is a browser calendar for remembering what I did. If I plan to wash a blue bowl, I can show it to the camera or load a photo, then click the bowl to pick one solid color. I choose a date, write “Wash this bowl,” and save it. A blue square appears in that date's cell. Later, clicking the date lets me see the activity and when I completed it.</p>
+      <p>Each date has a note before I enter anything. I assign notes by weekday, from Do on Sunday to Ti on Saturday. When I mark an activity done, the calendar plays that date's note once. When every saved activity in the displayed month is complete, I can play the month's melody. The player moves through the completed dates in order and highlights each cell as it sounds.</p>
     </section>
 
     <section aria-labelledby="sketches">
       <h2 id="sketches">Interaction sketches</h2>
       <div class="storyboard">
         <figure>
-          <img src="images/capture-color.svg" width="360" height="200" alt="A selected area of a blue bowl is sampled into exactly one solid blue square.">
-          <figcaption><strong>Capture.</strong> Sample a patch of the bowl and assign one solid color to a tile.</figcaption>
+          <img src="images/capture-color.svg" width="360" height="200" alt="A blue bowl becomes one solid blue square.">
+          <figcaption><strong>Pick a color.</strong> Capture a frame or load a photo, then click a spot on the object.</figcaption>
         </figure>
         <figure>
-          <img src="images/pause-and-resume.svg" width="360" height="200" alt="The marked physical tile sits in Pause. The screen keeps one blue square and the label Wash this bowl.">
-          <figcaption><strong>Keep your place.</strong> The tile moves between Now and Pause while the screen keeps the task and its color.</figcaption>
+          <img src="images/choose-a-date.svg" width="360" height="200" alt="A blue square fills a selected calendar date labeled Mi.">
+          <figcaption><strong>Choose a date.</strong> Add the color and the activity to a calendar cell.</figcaption>
         </figure>
         <figure>
-          <img src="images/fill-the-mosaic.svg" width="360" height="200" alt="An eight-by-eight physical dock and an eight-by-eight screen grid. Two plain tiles appear as two solid-color cells on screen.">
-          <figcaption><strong>Fill the mosaic.</strong> Each finished task adds one large square to the matching cell of the 8×8 screen grid.</figcaption>
+          <img src="images/complete-an-activity.svg" width="360" height="200" alt="Marking Wash the bowl complete plays the date's Mi note.">
+          <figcaption><strong>Mark it done.</strong> The calendar records the completion and plays the cell's note once.</figcaption>
         </figure>
         <figure>
-          <img src="images/compose-a-melody.svg" width="360" height="200" alt="Eight rows run from low Do at the bottom to high Do at the top. Eight columns are playback beats. The blue square plays Fa on beat one.">
-          <figcaption><strong>Compose.</strong> Move a tile up or down to change the pitch, or left or right to change the beat.</figcaption>
+          <img src="images/play-the-month.svg" width="360" height="200" alt="Three completed calendar dates play Do, Mi, and Sol in date order.">
+          <figcaption><strong>Play the month.</strong> The completed dates light up in order and form a melody.</figcaption>
         </figure>
       </div>
     </section>
 
+    <section>
+      <h2>Build plan and challenges</h2>
+      <ol>
+        <li><strong>By December 2.</strong> Adapt the camera and pixel-sampling logic from Week 8. Build a month grid that can save a date, an activity name, and one sampled color.</li>
+        <li><strong>By December 9.</strong> Give each calendar column a fixed note. Add a completion sound and schedule the completed dates as a melody. My main challenge is keeping the highlighted date aligned with its sound.</li>
+        <li><strong>By December 16.</strong> Test the full flow with camera and photo input, multiple activities on one date, and a page reload. In class, I will add an activity, mark it done, and play back a few completed dates. I will explain the color sampling, calendar state, and audio timing in my own words and credit any adapted code.</li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>References</h2>
+      <ul>
+        <li>My earlier work. <a href="https://yz13019-cpu.github.io/CC-yz13019/week8/">Week 8 Self Portrait</a> and <a href="https://yz13019-cpu.github.io/CC-yz13019/week10/">Week 10 Sound Visualization</a></li>
+        <li>Browser audio and playback timing. <a href="https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API/Advanced_techniques">MDN audio sequencing guide</a></li>
+      </ul>
+    </section>
   </main>
+  <footer><p>ChatGPT helped draft the proposal, draw the SVG storyboard, and write the prototype. The script comments identify how color sampling, calendar storage, and playback work.</p></footer>
 </body>
 </html>

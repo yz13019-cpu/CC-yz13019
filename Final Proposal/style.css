@@ -75,3 +75,183 @@ footer {
   color: #555e55;
   font-size: .85rem;
 }
+
+@media (max-width: 650px) {
+  .storyboard {
+    grid-template-columns: 1fr;
+  }
+
+  figure {
+    max-width: 380px;
+  }
+}
+
+.demo-link {
+  font-weight: bold;
+}
+
+.calendar-toolbar,
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.calendar-toolbar {
+  justify-content: space-between;
+}
+
+.calendar-toolbar h2 {
+  margin: 0;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  border: 1px solid #7a8979;
+  border-radius: 4px;
+  background: #fcfaf3;
+  color: inherit;
+  padding: 4px 9px;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid #315642;
+  outline-offset: 2px;
+}
+
+.hint {
+  color: #555e55;
+  font-size: .9rem;
+}
+
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.weekday {
+  text-align: center;
+  font-size: .8rem;
+}
+
+.day {
+  min-height: 65px;
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+}
+
+.day[aria-pressed="true"] {
+  border: 2px solid #315642;
+}
+
+.day.playing {
+  background: #dcebdd;
+}
+
+.day small {
+  font-size: .7rem;
+}
+
+.day-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.swatch {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  border: 1px solid #555e55;
+  border-radius: 2px;
+}
+
+.swatch.pending {
+  opacity: .45;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.workspace section {
+  margin: 0;
+  min-width: 0;
+}
+
+.field {
+  display: block;
+  margin: 8px 0;
+}
+
+.field input:not([type="color"]) {
+  display: block;
+  max-width: 100%;
+}
+
+.color-field input {
+  vertical-align: middle;
+}
+
+video,
+canvas {
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+
+canvas {
+  cursor: crosshair;
+}
+
+.activities {
+  padding: 0;
+  list-style: none;
+}
+
+.activity-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+}
+
+.activity-item span:not(.swatch) {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 650px) {
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .day {
+    min-height: 55px;
+  }
+
+  .day .swatch {
+    width: 9px;
+    height: 9px;
+  }
+}

@@ -269,3 +269,30 @@ h1 {
     transition-duration: 0.01ms !important;
   }
 }
+
+.project-open {
+      position: absolute;
+      inset: 0;
+    }
+
+    .project-note {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      z-index: 1;
+      color: inherit;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .project:focus-within {
+      outline: 3px solid var(--accent);
+      outline-offset: 4px;
+    }
+
+    @media (max-width: 600px) {
+      .project-note { top: 12px; right: 12px; font-size: 8px; }
+    }
