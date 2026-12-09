@@ -1,347 +1,541 @@
-// ChatGPT helped draft this prototype. Week 8 inspired the color sampling and Week 10 inspired the sound mapping.
-const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const pitches = [
-  { name: "Do", frequency: 261.63 },
-  { name: "Re", frequency: 293.66 },
-  { name: "Mi", frequency: 329.63 },
+let modelURL = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2";
+let pitches = [
+  { name: "Do ↑", frequency: 523.25 },
+  { name: "Ti", frequency: 493.88 },
+  { name: "La", frequency: 440 },
+  { name: "Sol", frequency: 392 },
   { name: "Fa", frequency: 349.23 },
-  { name: "Sol", frequency: 392.00 },
-  { name: "La", frequency: 440.00 },
-  { name: "Ti", frequency: 493.88 }
+  { name: "Mi", frequency: 329.63 },
+  { name: "Re", frequency: 293.66 },
+  { name: "Do", frequency: 261.63 },
+  { name: "Ti ↓", frequency: 246.94 }
 ];
+let rowColors = ["#963b5e", "#b94b69", "#2b80a4", "#867c27", "#a84360", "#dc542c", "#837a73", "#1e708b", "#d4a42e"];
+let boardKey = "focus-mosaic-board-v1";
+let tutorialKey = "focus-mosaic-center-tutorial-finished";
 
-const storageKey = "focus-mosaic-calendar-v1";
-const monthFormat = new Intl.DateTimeFormat("en", { month: "long", year: "numeric" });
-const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "full" });
-const timeFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
+let mosaic, score, viewport, toolbar, toolbarButton, playButton;
+let activityForm, activityInput, colorInput, saveButton;
+let chooseCircleHint, slotLabel, activityState;
+let scanButton, scanTools, scanInput, scanPreview, scanResult;
+let camera, cameraButton, takePhotoButton, pipeline;
+let activities = [];
+let circles = [];
+let columns = 0;
+let selectedSlot;
+let guideSlot;
+let tutorialActivity;
+let scanNumber = 0;
 
-const calendar = document.querySelector("#calendar");
-const activityList = document.querySelector("#activities");
-const activityInput = document.querySelector("#activity");
-const colorInput = document.querySelector("#activity-color");
-const playButton = document.querySelector("#play-month");
-const status = document.querySelector("#status");
-const video = document.querySelector("#video");
-const canvas = document.querySelector("#color-image");
-const context = canvas.getContext("2d", { willReadFrequently: true });
-const cameraButton = document.querySelector("#camera");
-const snapshotButton = document.querySelector("#snapshot");
+let notes = [];
+let playing = false;
+let currentBeat = -1;
+let lastBeat = 0;
+let startTime;
+let beatLength = 0.4;
 
-let selectedDate = new Date();
-let shownMonth = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1);
-let activities = loadActivities();
-let audio;
-let cameraStream;
-let isPlaying = false;
+function setup() {
+  noCanvas();
+  mosaic = select("#mosaic");
+  score = select("#score-grid");
+  viewport = select("#score-viewport");
+  toolbar = select("#tools");
+  toolbarButton = select("#hide-tools");
+  playButton = select("#play");
+  activityForm = select("#activity-form");
+  activityInput = select("#activity");
+  colorInput = select("#activity-color");
+  saveButton = select("#save-activity");
+  chooseCircleHint = select("#choose-circle");
+  slotLabel = select("#slot-label");
+  activityState = select("#activity-state");
+  scanButton = select("#scan");
+  scanTools = select("#scan-tools");
+  scanPreview = select("#scan-preview");
+  scanResult = select("#scan-result");
+  cameraButton = select("#open-camera");
+  takePhotoButton = select("#take-photo");
 
-function dateKey(date) {
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return [date.getFullYear(), month, day].join("-");
+  scanInput = createFileInput(readPhoto);
+  scanInput.parent(scanTools);
+  scanInput.attribute("accept", "image/*");
+  scanInput.hide();
+
+  toolbarButton.mouseClicked(toggleToolbar);
+  playButton.mouseClicked(togglePlayback);
+  scanButton.mouseClicked(toggleScan);
+  select("#choose-photo").mouseClicked(choosePhoto);
+  cameraButton.mouseClicked(openCamera);
+  takePhotoButton.mouseClicked(takePhoto);
+  activityForm.elt.addEventListener("submit", saveActivity);
+
+  activities = loadActivities();
+  if (localStorage.getItem(tutorialKey) === "yes") {
+    mosaic.elt.removeAttribute("data-tutorial");
+  }
+
+  renderGrid();
+  renderActivity();
+  renderPlaybackButton();
 }
 
-function loadActivities() {
-  try {
-    const items = JSON.parse(localStorage.getItem(storageKey) || "[]");
-    return Array.isArray(items) ? items : [];
-  } catch {
-    status.textContent = "Saved activities are unavailable in this browser.";
-    return [];
+function windowResized() {
+  renderGrid();
+}
+
+function keyPressed() {
+  if (keyCode === ESCAPE && !mosaic.attribute("data-tutorial") && !toolbar.elt.inert) {
+    setToolbar(false);
+    toolbarButton.elt.focus();
   }
+}
+
+// Bring the earlier calendar's activities into the single board once.
+function loadActivities() {
+  let saved = localStorage.getItem(boardKey);
+  if (saved !== null) return JSON.parse(saved);
+
+  let oldBoard = JSON.parse(localStorage.getItem("focus-mosaic-calendar-v1") || "[]");
+  let board = [];
+  let oldTutorial = localStorage.getItem("focus-mosaic-tutorial-finished") === "yes";
+  let occupied = [];
+  let repeated = [];
+
+  for (let item of oldBoard) {
+    if (Number.isInteger(item.slot) && item.slot >= 0 && item.slot < 64) {
+      item.row = Math.floor(item.slot / 8);
+      item.beat = item.slot % 8;
+    }
+    if (oldTutorial && item.row === 0 && item.beat === 0 && item.completedAt) {
+      oldTutorial = false;
+      continue;
+    }
+    delete item.slot;
+    if (!Number.isInteger(item.row) || item.row < 0 || item.row >= pitches.length) item.row = 0;
+    if (!Number.isInteger(item.beat) || item.beat < 0) item.beat = 0;
+    let position = item.beat * pitches.length + item.row;
+    if (occupied[position]) repeated.push(item);
+    else occupied[position] = true;
+    board.push(item);
+  }
+
+  for (let item of repeated) {
+    while (occupied[item.beat * pitches.length + item.row]) item.beat++;
+    occupied[item.beat * pitches.length + item.row] = true;
+  }
+
+  localStorage.setItem(boardKey, JSON.stringify(board));
+  return board;
 }
 
 function saveActivities() {
-  // I keep only the date, color, activity, and completion time. The picture stays in the canvas.
-  try {
-    localStorage.setItem(storageKey, JSON.stringify(activities));
-    return true;
-  } catch {
-    status.textContent = "Browser storage is unavailable. Activities will last until you close this page.";
-    return false;
+  localStorage.setItem(boardKey, JSON.stringify(activities));
+}
+
+function activityAt(row, beat) {
+  for (let item of activities) {
+    if (item.row === row && item.beat === beat) return item;
   }
 }
 
-function currentMonthActivities() {
-  const month = dateKey(shownMonth).slice(0, 7);
-  return activities.filter(activity => activity.date.startsWith(month));
+function slotName(row, beat) {
+  return pitches[row].name + " · Beat " + (beat + 1);
 }
 
-function makeSwatch(activity) {
-  const swatch = document.createElement("span");
-  swatch.className = activity.completedAt ? "swatch" : "swatch pending";
-  swatch.style.backgroundColor = activity.color;
-  swatch.setAttribute("aria-hidden", "true");
-  return swatch;
-}
+// Course-style nested loops build the rows and beats of this score.
+function renderGrid() {
+  let boardWidth = viewport.elt.clientWidth;
+  let boardHeight = viewport.elt.offsetHeight;
+  let idealStep = Math.min(44, boardHeight * 0.58 / pitches.length);
+  let visibleColumns = Math.max(11, Math.ceil(boardWidth / idealStep));
+  if (visibleColumns % 2 === 0) visibleColumns++;
 
-function renderCalendar() {
-  document.querySelector("#calendar-title").textContent = monthFormat.format(shownMonth);
-  document.querySelector("#selected-date").textContent = dateFormat.format(selectedDate);
-  calendar.replaceChildren();
+  let step = boardWidth / visibleColumns;
+  let topSpace = (boardHeight - step * pitches.length) / 2;
+  score.style("margin-top", topSpace + "px");
+  guideSlot = { row: Math.floor(pitches.length / 2), beat: Math.floor(visibleColumns / 2) };
+  if (mosaic.attribute("data-tutorial") === "edit") selectedSlot = guideSlot;
 
-  for (const weekday of weekdays) {
-    const heading = document.createElement("span");
-    heading.className = "weekday";
-    heading.textContent = weekday;
-    calendar.append(heading);
-  }
+  let columnCount = visibleColumns;
+  for (let item of activities) columnCount = Math.max(columnCount, item.beat + 1);
+  if (selectedSlot) columnCount = Math.max(columnCount, selectedSlot.beat + 1);
+  if (columnCount % 2 === 0) columnCount++;
+  score.style("width", step * columnCount + "px");
 
-  const year = shownMonth.getFullYear();
-  const month = shownMonth.getMonth();
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  for (let index = 0; index < shownMonth.getDay(); index++) {
-    const empty = document.createElement("span");
-    empty.setAttribute("aria-hidden", "true");
-    calendar.append(empty);
-  }
-
-  for (let day = 1; day <= daysInMonth; day++) {
-    const date = new Date(year, month, day);
-    const key = dateKey(date);
-    const pitch = pitches[date.getDay()];
-    const entries = activities.filter(activity => activity.date === key);
-    const button = document.createElement("button");
-    const number = document.createElement("strong");
-    const note = document.createElement("small");
-    const swatches = document.createElement("span");
-    button.type = "button";
-    button.className = "day";
-    button.dataset.date = key;
-    button.setAttribute("aria-pressed", String(key === dateKey(selectedDate)));
-    button.setAttribute("aria-label", `${dateFormat.format(date)}, ${pitch.name}, ${entries.length} activities`);
-    number.textContent = day;
-    note.textContent = pitch.name;
-    swatches.className = "day-swatches";
-    for (const entry of entries) {
-      swatches.append(makeSwatch(entry));
-    }
-    button.append(number, note, swatches);
-    calendar.append(button);
-  }
-
-  const monthActivities = currentMonthActivities();
-  const complete = monthActivities.length > 0 && monthActivities.every(activity => activity.completedAt);
-  playButton.disabled = isPlaying || !complete;
-  document.querySelector("#playback-help").textContent = complete
-    ? "Play the completed dates from earliest to latest."
-    : "Complete the activities in this month to unlock its melody.";
-}
-
-function renderActivities() {
-  const entries = activities.filter(activity => activity.date === dateKey(selectedDate));
-  activityList.replaceChildren();
-  for (const activity of entries) {
-    const row = document.createElement("li");
-    const description = document.createElement("span");
-    row.className = "activity-item";
-    description.textContent = activity.completedAt
-      ? `${activity.label} · Done ${timeFormat.format(new Date(activity.completedAt))}`
-      : activity.label;
-    row.append(makeSwatch(activity), description);
-    if (!activity.completedAt) {
-      const finish = document.createElement("button");
-      finish.type = "button";
-      finish.textContent = "Mark done";
-      finish.addEventListener("click", () => completeActivity(activity));
-      row.append(finish);
-    }
-    activityList.append(row);
-  }
-  if (entries.length === 0) {
-    const empty = document.createElement("li");
-    empty.className = "hint";
-    empty.textContent = "No activities saved for this date.";
-    activityList.append(empty);
-  }
-}
-
-function render() {
-  renderCalendar();
-  renderActivities();
-}
-
-function changeMonth(offset) {
-  shownMonth = new Date(shownMonth.getFullYear(), shownMonth.getMonth() + offset, 1);
-  selectedDate = shownMonth;
-  render();
-}
-
-async function prepareAudio() {
-  audio ??= new AudioContext();
-  if (audio.state === "suspended") {
-    await audio.resume();
-  }
-}
-
-function playNote(pitch, start) {
-  const oscillator = audio.createOscillator();
-  const volume = audio.createGain();
-  oscillator.type = "sine";
-  oscillator.frequency.value = pitch.frequency;
-  volume.gain.setValueAtTime(0.001, start);
-  volume.gain.exponentialRampToValueAtTime(0.14, start + 0.025);
-  volume.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
-  oscillator.connect(volume);
-  volume.connect(audio.destination);
-  oscillator.start(start);
-  oscillator.stop(start + 0.29);
-  oscillator.onended = () => {
-    oscillator.disconnect();
-    volume.disconnect();
-  };
-}
-
-async function completeActivity(activity) {
-  if (activity.completedAt) return;
-  activity.completedAt = new Date().toISOString();
-  const saved = saveActivities();
-  const pitch = pitches[new Date(activity.date + "T12:00:00").getDay()];
-  render();
-  if (saved) status.textContent = `Completed ${activity.label}. ${pitch.name} is this date's note.`;
-  try {
-    await prepareAudio();
-    playNote(pitch, audio.currentTime + 0.025);
-  } catch {
-    status.textContent = "The activity is marked done. Sound is unavailable in this browser.";
-  }
-}
-
-async function playMonth() {
-  const items = currentMonthActivities();
-  if (isPlaying || items.length === 0 || items.some(activity => !activity.completedAt)) return;
-
-  // Several activities can share a date. During playback, each date gets one note.
-  const dates = [...new Set(items.map(activity => activity.date))].sort();
-  isPlaying = true;
-  playButton.disabled = true;
-  try {
-    await prepareAudio();
-    const step = 0.4;
-    const start = audio.currentTime + 0.08;
-    dates.forEach((date, index) => {
-      const pitch = pitches[new Date(date + "T12:00:00").getDay()];
-      playNote(pitch, start + index * step);
-    });
-
-    // I use the audio clock to highlight the cell that is currently sounding.
-    function followPlayback() {
-      const index = Math.floor((audio.currentTime - start) / step);
-      if (index >= dates.length) {
-        isPlaying = false;
-        renderCalendar();
-        status.textContent = "The melody has finished.";
-        return;
+  if (columnCount !== columns) {
+    columns = columnCount;
+    score.html("");
+    circles = [];
+    for (let row = 0; row < pitches.length; row++) {
+      let rowElement = createDiv("");
+      rowElement.addClass("score-row");
+      rowElement.parent(score);
+      for (let beat = 0; beat < columns; beat++) {
+        let circle = createButton("");
+        circle.attribute("type", "button");
+        circle.parent(rowElement);
+        circle.mouseClicked(function () {
+          selectCircle(row, beat);
+        });
+        circles.push(circle);
       }
-      for (const cell of calendar.querySelectorAll(".day")) {
-        cell.classList.toggle("playing", cell.dataset.date === dates[index]);
-      }
-      requestAnimationFrame(followPlayback);
     }
-    status.textContent = "Playing completed dates.";
-    requestAnimationFrame(followPlayback);
-  } catch {
-    isPlaying = false;
-    renderCalendar();
-    status.textContent = "Playback is unavailable in this browser.";
+  }
+  for (let circle of circles) {
+    circle.style("width", step + "px");
+    circle.style("height", step + "px");
+  }
+  updateCircles();
+}
+
+function updateCircles() {
+  let stage = mosaic.attribute("data-tutorial");
+  for (let row = 0; row < pitches.length; row++) {
+    for (let beat = 0; beat < columns; beat++) {
+      let circle = circles[row * columns + beat];
+      let guide = stage && row === guideSlot.row && beat === guideSlot.beat;
+      let item = guide ? tutorialActivity : activityAt(row, beat);
+      let label = "Empty slot";
+      circle.class("circle");
+
+      if (item) {
+        circle.addClass(item.completedAt ? "completed" : "pending");
+        circle.style("color", item.color);
+        label = item.label + (item.completedAt ? ", completed" : ", to do");
+        if (beat === currentBeat) circle.addClass("playing");
+      } else {
+        circle.elt.style.color = "";
+      }
+      if (guide) {
+        circle.addClass("guide");
+        if (stage !== "edit") circle.addClass("ripple");
+        if (stage === "intro") label = "Start the tutorial";
+        if (stage === "complete") label = "Complete " + item.label;
+        if (stage === "playing") circle.addClass("playing");
+      }
+
+      let selected = !stage && !playing && selectedSlot &&
+        selectedSlot.row === row && selectedSlot.beat === beat;
+      circle.elt.tabIndex = stage && !guide ? -1 : 0;
+      if (stage && !guide) circle.attribute("aria-hidden", "true");
+      else circle.elt.removeAttribute("aria-hidden");
+      circle.attribute("aria-label", slotName(row, beat) + ", " + label);
+      circle.attribute("aria-pressed", selected ? "true" : "false");
+    }
   }
 }
 
-function showImage(image, width, height) {
-  const scale = Math.min(1, 900 / Math.max(width, height));
-  canvas.width = Math.max(1, Math.round(width * scale));
-  canvas.height = Math.max(1, Math.round(height * scale));
-  context.drawImage(image, 0, 0, canvas.width, canvas.height);
-  canvas.hidden = false;
-  status.textContent = "Click a spot on the image to pick its color.";
+function renderActivity() {
+  chooseCircleHint.elt.hidden = Boolean(selectedSlot);
+  activityForm.elt.hidden = !selectedSlot;
+  slotLabel.elt.hidden = !selectedSlot;
+  activityState.elt.hidden = true;
+  if (!selectedSlot) return;
+
+  let item = activityAt(selectedSlot.row, selectedSlot.beat);
+  slotLabel.elt.textContent = slotName(selectedSlot.row, selectedSlot.beat);
+  activityInput.value(item ? item.label : "");
+  colorInput.value(item ? item.color : rowColors[selectedSlot.row]);
+  saveButton.html(item ? "Save changes" : "Fill circle");
+  if (item) {
+    activityState.elt.hidden = false;
+    activityState.elt.textContent = item.completedAt ? "Completed" : "To do";
+  }
+}
+
+function toggleToolbar() {
+  setToolbar(toolbar.elt.inert);
+}
+
+function setToolbar(open) {
+  if (open) mosaic.addClass("drawer-open");
+  else {
+    mosaic.removeClass("drawer-open");
+    stopCamera();
+  }
+  toolbar.elt.inert = !open;
+  let label = open ? "Close toolbar" : "Open toolbar";
+  toolbarButton.attribute("aria-label", label);
+  toolbarButton.attribute("aria-expanded", open ? "true" : "false");
+  toolbarButton.attribute("title", label);
+}
+
+async function selectCircle(row, beat) {
+  let stage = mosaic.attribute("data-tutorial");
+  if (stage) {
+    if (row === guideSlot.row && beat === guideSlot.beat) {
+      if (stage === "intro") startTutorial();
+      if (stage === "complete") completeTutorial();
+    }
+    return;
+  }
+
+  if (playing) stopScore();
+  if (!selectedSlot || selectedSlot.row !== row || selectedSlot.beat !== beat) clearScan();
+  selectedSlot = { row: row, beat: beat };
+  let item = activityAt(row, beat);
+  if (item) {
+    item.completedAt = item.completedAt ? null : new Date().toISOString();
+    saveActivities();
+  }
+  updateCircles();
+  renderActivity();
+  setToolbar(true);
+  if (item && item.completedAt) {
+    await startAudio();
+    playNote(row, 0.14);
+  }
+}
+
+function saveActivity(event) {
+  if (event) event.preventDefault();
+  let label = activityInput.value().trim();
+  if (!label || !selectedSlot) return;
+
+  if (mosaic.attribute("data-tutorial") === "edit") {
+    tutorialActivity = { label: label, color: colorInput.value() };
+    mosaic.attribute("data-tutorial", "complete");
+  } else {
+    if (playing) stopScore();
+    let item = activityAt(selectedSlot.row, selectedSlot.beat);
+    if (!item) {
+      item = { row: selectedSlot.row, beat: selectedSlot.beat, completedAt: null };
+      activities.push(item);
+    }
+    item.label = label;
+    item.color = colorInput.value();
+    saveActivities();
+    renderActivity();
+  }
+
+  clearScan();
+  setToolbar(false);
+  updateCircles();
+  renderPlaybackButton();
+  circles[selectedSlot.row * columns + selectedSlot.beat].elt.focus({ preventScroll: true });
+}
+
+function startTutorial() {
+  mosaic.attribute("data-tutorial", "edit");
+  selectedSlot = guideSlot;
+  updateCircles();
+  renderActivity();
+  activityInput.value("");
+  colorInput.value(rowColors[guideSlot.row]);
+  saveButton.html("Fill circle");
+  setToolbar(true);
+  toolbar.elt.focus({ preventScroll: true });
+}
+
+async function completeTutorial() {
+  mosaic.attribute("data-tutorial", "playing");
+  tutorialActivity.row = guideSlot.row;
+  tutorialActivity.beat = guideSlot.beat;
+  while (activityAt(tutorialActivity.row, tutorialActivity.beat)) tutorialActivity.beat++;
+  tutorialActivity.completedAt = new Date().toISOString();
+  activities.push(tutorialActivity);
+  saveActivities();
+  updateCircles();
+  renderPlaybackButton();
+
+  await startAudio();
+  setTimeout(function () {
+    alert("Task complete! ♪");
+    playNote(tutorialActivity.row, 0.14);
+    setTimeout(finishTutorial, 600);
+  }, 30);
+}
+
+function finishTutorial() {
+  localStorage.setItem(tutorialKey, "yes");
+  mosaic.elt.removeAttribute("data-tutorial");
+  selectedSlot = undefined;
+  renderGrid();
+  renderActivity();
+  renderPlaybackButton();
+  circles[guideSlot.row * columns + guideSlot.beat].elt.focus({ preventScroll: true });
+}
+
+function toggleScan() {
+  scanTools.elt.hidden = !scanTools.elt.hidden;
+  scanButton.attribute("aria-expanded", scanTools.elt.hidden ? "false" : "true");
+  if (scanTools.elt.hidden) stopCamera();
+}
+
+function clearScan() {
+  scanNumber++;
+  stopCamera();
+  scanTools.elt.hidden = true;
+  scanButton.attribute("aria-expanded", "false");
+  scanPreview.elt.removeAttribute("src");
+  scanPreview.elt.hidden = true;
+  scanResult.elt.textContent = "";
+}
+
+function choosePhoto() {
+  scanInput.elt.value = "";
+  scanInput.elt.click();
+}
+
+function readPhoto(file) {
+  if (file.type === "image") describeFrame(file.data);
+}
+
+function openCamera() {
+  if (camera) {
+    stopCamera();
+    return;
+  }
+  let capture = createCapture({ video: { facingMode: "environment" }, audio: false }, function (stream) {
+    if (camera === capture) takePhotoButton.elt.hidden = false;
+    else for (let track of stream.getTracks()) track.stop();
+  });
+  camera = capture;
+  camera.parent(scanTools);
+  camera.id("scan-camera");
+  camera.attribute("aria-label", "Camera preview");
+  cameraButton.html("Close camera");
 }
 
 function stopCamera() {
-  cameraStream?.getTracks().forEach(track => track.stop());
-  cameraStream = undefined;
-  video.srcObject = null;
-  video.hidden = true;
-  snapshotButton.hidden = true;
-  cameraButton.textContent = "Open camera";
+  if (!camera) return;
+  let stream = camera.elt.srcObject;
+  if (stream) {
+    for (let track of stream.getTracks()) track.stop();
+  }
+  camera.remove();
+  camera = undefined;
+  cameraButton.html("Open camera");
+  takePhotoButton.elt.hidden = true;
 }
 
-calendar.addEventListener("click", event => {
-  const cell = event.target.closest(".day");
-  if (!cell) return;
-  selectedDate = new Date(cell.dataset.date + "T12:00:00");
-  render();
-  calendar.querySelector('[aria-pressed="true"]').focus();
-});
-document.querySelector("#previous-month").addEventListener("click", () => changeMonth(-1));
-document.querySelector("#next-month").addEventListener("click", () => changeMonth(1));
-document.querySelector("#today").addEventListener("click", () => {
-  selectedDate = new Date();
-  shownMonth = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1);
-  render();
-});
-playButton.addEventListener("click", playMonth);
+// Week 13 Transformers example: capture one frame and send its JPEG to the model.
+function takePhoto() {
+  let frame = camera.get();
+  describeFrame(frame.canvas.toDataURL("image/jpeg"));
+}
 
-document.querySelector("#activity-form").addEventListener("submit", event => {
-  event.preventDefault();
-  const label = activityInput.value.trim();
-  if (!label) {
-    status.textContent = "Enter an activity name.";
+async function loadCaptionModel() {
+  let module = await import(modelURL);
+  return module.pipeline("image-to-text", "Xenova/vit-gpt2-image-captioning", { dtype: "q8" });
+}
+
+async function describeFrame(imageURL) {
+  stopCamera();
+  scanPreview.attribute("src", imageURL);
+  scanPreview.elt.hidden = false;
+  scanResult.elt.textContent = "";
+  let number = ++scanNumber;
+  let originalText = activityInput.value();
+  if (!pipeline) pipeline = loadCaptionModel();
+  let model = await pipeline;
+  if (number !== scanNumber) return;
+  let result = await model(imageURL);
+  if (number !== scanNumber) return;
+
+  let caption = result[0].generated_text;
+  let suggestion = suggestedActivity(caption);
+  scanResult.elt.textContent = "Model sees: " + caption + ". Suggested: " + suggestion + ".";
+  if (activityInput.value() === originalText) {
+    activityInput.value(suggestion);
+    if (mosaic.attribute("data-tutorial") === "edit") saveActivity();
+  }
+}
+
+// Focus Mosaic maps words in the caption to its own activity suggestions.
+function suggestedActivity(caption) {
+  let objects = [
+    [/\b(mugs?|cups?|glasses|plates?|bowls?|dishes)\b/i, "Wash the dish"],
+    [/\b(laptops?|computers?|monitors?|keyboards?)\b/i, "Clean the computer area"],
+    [/\b(phones?|cellphones?|smartphones?)\b/i, "Check messages on the phone"],
+    [/\b(books?|notebooks?|textbooks?)\b/i, "Read or review the book"],
+    [/\b(tomato(?:es)?|apples?|carrots?|vegetables?|fruit)\b/i, "Wash the produce"],
+    [/\b(plants?|houseplants?|seedlings?)\b/i, "Check if the plant needs water"],
+    [/\b(clothes|shirts?|socks?|laundry)\b/i, "Sort the laundry"],
+    [/\b(keys?|wallets?)\b/i, "Put the item back in its usual place"]
+  ];
+  for (let i = 0; i < objects.length; i++) {
+    if (objects[i][0].test(caption)) return objects[i][1];
+  }
+  return "Check what to do with the item";
+}
+
+async function startAudio() {
+  let audio = getAudioContext();
+  if (audio.state === "suspended") await audio.resume();
+}
+
+// Week 10 sound synthesis: set the oscillator type, pitch, and volume.
+function playNote(row, level) {
+  stopNote(row);
+  let note = new p5.Oscillator();
+  note.setType("sine");
+  note.freq(pitches[row].frequency);
+  note.amp(0);
+  note.start();
+  note.amp(level, 0.025);
+  notes[row] = note;
+  setTimeout(function () {
+    if (notes[row] === note) note.amp(0, 0.06);
+  }, 220);
+  setTimeout(function () {
+    if (notes[row] === note) stopNote(row);
+  }, 290);
+}
+
+function stopNote(row) {
+  if (notes[row]) {
+    notes[row].amp(0);
+    notes[row].stop();
+    notes[row] = undefined;
+  }
+}
+
+function renderPlaybackButton() {
+  let active = playing || mosaic.attribute("data-tutorial") === "playing";
+  let label = active ? "Stop playback" : "Play score";
+  playButton.html(active ? "■" : "▶");
+  playButton.attribute("aria-label", label);
+  playButton.attribute("title", label);
+  playButton.elt.disabled = Boolean(mosaic.attribute("data-tutorial")) || activities.length === 0;
+}
+
+async function togglePlayback() {
+  if (playing) {
+    stopScore();
     return;
   }
-  activities.push({ date: dateKey(selectedDate), label, color: colorInput.value, completedAt: null });
-  activityInput.value = "";
-  if (saveActivities()) status.textContent = `Added ${label} to ${dateFormat.format(selectedDate)}.`;
-  render();
-});
+  await startAudio();
+  playing = true;
+  lastBeat = 0;
+  for (let item of activities) lastBeat = Math.max(lastBeat, item.beat);
+  viewport.elt.scrollLeft = 0;
+  startTime = getAudioContext().currentTime;
+  renderPlaybackButton();
+}
 
-document.querySelector("#photo").addEventListener("change", async event => {
-  const file = event.target.files[0];
-  if (!file) return;
-  stopCamera();
-  const url = URL.createObjectURL(file);
-  try {
-    const image = new Image();
-    image.src = url;
-    await image.decode();
-    showImage(image, image.naturalWidth, image.naturalHeight);
-  } catch {
-    status.textContent = "This photo could not be opened. Try a PNG or JPEG.";
-  } finally {
-    URL.revokeObjectURL(url);
+function draw() {
+  if (!playing) return;
+  let beat = Math.floor((getAudioContext().currentTime - startTime) / beatLength);
+  if (beat > lastBeat) {
+    stopScore();
+  } else if (beat !== currentBeat) {
+    currentBeat = beat;
+    for (let item of activities) {
+      if (item.beat === beat) playNote(item.row, 0.10);
+    }
+    updateCircles();
+    let rightEdge = (beat + 1) * score.elt.offsetWidth / columns;
+    if (rightEdge > viewport.elt.scrollLeft + viewport.elt.clientWidth) {
+      viewport.elt.scrollLeft = rightEdge - viewport.elt.clientWidth;
+    }
   }
-});
+}
 
-cameraButton.addEventListener("click", async () => {
-  if (cameraStream) {
-    stopCamera();
-    return;
-  }
-  cameraButton.disabled = true;
-  try {
-    cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
-    video.srcObject = cameraStream;
-    video.hidden = false;
-    snapshotButton.hidden = false;
-    cameraButton.textContent = "Close camera";
-  } catch {
-    stopCamera();
-    status.textContent = "The camera is unavailable. You can choose a photo instead.";
-  } finally {
-    cameraButton.disabled = false;
-  }
-});
-snapshotButton.addEventListener("click", () => {
-  if (!video.videoWidth || !video.videoHeight) return;
-  showImage(video, video.videoWidth, video.videoHeight);
-  stopCamera();
-});
-canvas.addEventListener("click", event => {
-  const bounds = canvas.getBoundingClientRect();
-  // The preview can shrink on phones. I convert the click back to a pixel in the original canvas.
-  const x = Math.min(canvas.width - 1, Math.max(0, Math.floor((event.clientX - bounds.left) * canvas.width / bounds.width)));
-  const y = Math.min(canvas.height - 1, Math.max(0, Math.floor((event.clientY - bounds.top) * canvas.height / bounds.height)));
-  const [red, green, blue] = context.getImageData(x, y, 1, 1).data;
-  colorInput.value = "#" + [red, green, blue].map(value => value.toString(16).padStart(2, "0")).join("");
-  status.textContent = `Selected color ${colorInput.value}.`;
-});
-window.addEventListener("pagehide", () => stopCamera());
-render();
+function stopScore() {
+  playing = false;
+  currentBeat = -1;
+  for (let row = 0; row < pitches.length; row++) stopNote(row);
+  renderPlaybackButton();
+  updateCircles();
+}
