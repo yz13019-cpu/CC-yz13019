@@ -371,6 +371,33 @@ button.circle.now {
   text-decoration: underline;
 }
 
+/* Proposal page image overrides: remove yellow framing and allow natural aspect ratios */
+figure,
+.inspiration-grid figure,
+.reference-grid figure,
+.storyboard figure {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+figure img,
+.inspiration-grid img,
+.reference-grid img,
+.storyboard img {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+
 @media (max-width: 700px) {
   #mosaic {
     --step: min(24px, 11vw);

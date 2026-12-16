@@ -18,85 +18,92 @@
 
     <section>
       <h2>Where the idea began</h2>
-      <p>In my <a href="../week5/">Week 5 Clocks</a> sketch, I used repeated ellipses, color, and motion to make passing time visible. In my <a href="../week8/">Week 8 Self Portrait</a>, I converted a live camera image into a grid and picked color from the image. Focus Mosaic combines those experiments: a repeating shape becomes a clock, while a photo can become the starting point for a schedule.</p>
+      <p>In my <a href="../week5/">Week 5 Clocks</a> sketch, using a clock as a unit for measuring a single day inspired me to visualize daily time units, leading to the idea of creating a clock-like schedule calendar with repeated ellipses, color, and motion. 
+        In my <a href="../week8/">Week 8 Self Portrait</a>, I converted a live camera image into a grid and picked color from the image. 
+        Besides, my <a href="../week10/">Week 10 Sound Visualization</a> experiment inspired me to transform the dots of the mosaic calendar into musical notes. 
+      </p>
       <div class="inspiration-grid">
         <figure>
           <img src="images/week5-clocks.png" alt="Week 5 Clocks: orange moving ellipses and green rings on a blue background." loading="lazy">
-          <figcaption>Week 5 Clocks — repeated shapes show seconds, minutes, and hours.</figcaption>
         </figure>
         <figure>
           <img src="images/week8-self-portrait.png" alt="Week 8 Self Portrait: a camera image translated into a grid of colored blocks." loading="lazy">
-          <figcaption>Week 8 Self Portrait — a camera image becomes a grid of color.</figcaption>
+        </figure>
+        <figure>
+          <img src="images/week10-sound-visualization.png" alt="Week 10 Sound Visualization: interactive character and keyboard/mouse controls for pitch and drum beats." loading="lazy">
         </figure>
       </div>
     </section>
 
     <section>
-      <h2>Visual and interaction references</h2>
-      <p>I studied the iPhone Calendar's clear add button, readable event form, and day timeline. I also looked at a printed calendar made from rows of colored circles. These are references for navigation, scale, and visual rhythm; Focus Mosaic uses its own ten-minute dot system.</p>
+      <h2>References</h2>
+      <p>I studied the iPhone Calendar's add button, event form, and day timeline. I also looked at a digital schedule calendar created by another designer that uses rows of colored circles to organize daily events.</p>
       <div class="reference-grid">
         <figure>
           <img src="images/reference-apple-event.jpg" alt="Apple Calendar event form with title and start and end time controls." loading="lazy">
-          <figcaption>Apple Calendar — event entry and time controls.</figcaption>
+          <figcaption>Apple Calendar</figcaption>
         </figure>
         <figure>
           <img src="images/reference-apple-day.jpg" alt="Apple Calendar day view with a visible add button and hour-by-hour timeline." loading="lazy">
-          <figcaption>Apple Calendar — day navigation and icon scale.</figcaption>
+          <figcaption>Apple Calendar</figcaption>
         </figure>
         <figure>
-          <img src="images/reference-dot-calendar.jpg" alt="A printed calendar constructed from repeated rows of colorful circles." loading="lazy">
-          <figcaption>Dot calendar — color and repeated circles as a visual language.</figcaption>
+          <img src="images/reference-dot-calendar.jpg" alt="A digital schedule calendar constructed from repeated rows of colorful circles." loading="lazy">
+          <figcaption>Digital dot calendar</figcaption>
         </figure>
       </div>
     </section>
 
     <section>
       <h2>From proposal to working prototype</h2>
-      <p>The current website divides 24 hours into 144 circles, each representing ten minutes. White marks elapsed empty time, gray marks upcoming empty time, and a breathing orange circle marks the present. A schedule colors its time slots; a completed schedule becomes an outline. The desktop grid runs horizontally, while the phone version uses eight columns and eighteen rows.</p>
-      <p>The + button opens a schedule editor for a start time, end time, activity, and color. A photo or camera image can also be analyzed to draft the activity text, which I can edit before saving. On the website I can hover to read a schedule and click its dots to mark it complete. Playback follows time order: the eight pitch positions in each group sound together when they contain schedules.</p>
+      <p>I set the calendar's time interval to ten minutes and defined the total span of the schedule as one full day (24 hours, divided into 144 circles). 
+        Through the visual ratio of filled circles to unfilled circles, users can directly see the progression of time across the entire day. 
+        A schedule colors its time slots, and a completed schedule becomes an outline of circle.
+      </p>
+      <p>The + button opens a schedule editor for a start time, end time, activity, and color.
+        A photo or camera image can also be analyzed to draft the activity text. 
+        On the website I can hover to read a schedule and click its dots to mark it complete. 
+      </p>
     </section>
 
+<section>
+  <h2>What I Learned</h2>
+  <p>
+    Beyond the class examples, I learned how to turn a p5.js sketch into a working calendar.
+    I used p5's time functions (<a href="https://p5js.org/reference/">p5.js reference</a>)
+    and a <code>Dot</code> class, in the style of Weeks 5 and 10, to manage 144 ten-minute circles.
+    I added <code>localStorage</code> (<a href="https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage">MDN</a>)
+    with JSON so schedules stay after a refresh, and
+    <code>createFileInput</code> (<a href="https://p5js.org/reference/p5/createFileInput/">p5.js reference</a>)
+    so users can upload photos. I also used
+    Tesseract.js (<a href="https://github.com/naptha/tesseract.js/blob/master/docs/api.md">Tesseract.js API docs</a>)
+    to read text from images, and
+    regular expressions (<a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Regular_expressions">MDN</a>)
+    to find time ranges in that text. Because the models load slowly, I used
+    Promises (<a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise">MDN</a>)
+    and a scan number, so an old result never replaces a new one. For sound, I extended the oscillator example and learned that the
+    Web Audio clock (<a href="https://web.dev/articles/audio-scheduling">web.dev</a>)
+    gives more reliable timing than ordinary timers. I also practiced
+    event listeners (<a href="https://developer.mozilla.org/en-US/docs/Web/API/EventTarget/addEventListener">MDN</a>)
+    and other browser APIs (<a href="https://developer.mozilla.org/en-US/docs/Web/API">MDN</a>),
+    and used <code>for...of</code> (<a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/for...of">MDN</a>)
+    loops to keep the code short. Finally, I tested a phone version with
+    Expo (<a href="https://docs.expo.dev/">Expo docs</a>),
+    which taught me that a prototype on a real phone needs different sizes and interactions than a desktop sketch.
+  </p>
+</section>
     <section>
-      <h2>What I had to learn</h2>
-      <p>The course's p5.js examples gave me the foundations for drawing, time, camera pixels, and sound. My own design question was how to make these ideas behave like a usable calendar. Mapping start and end times into ten-minute cells, keeping a schedule consistent across all of its circles, and making the same data readable on a wide screen and a narrow phone took more planning than a single sketch.</p>
-      <p>Photo recognition, saved and editable schedules, and a separate Expo phone app go beyond the class examples I used. Image recognition can be slow or describe the wrong object, so its result remains an editable suggestion. I used AI assistance to develop and debug parts of the web prototype and to create the initial Expo app; the visual concept and the Week 5 and Week 8 sketches are my starting work. The web and phone prototypes currently store schedules separately, so cross-device syncing remains unfinished.</p>
-    </section>
-
-    <section>
-      <h2>Phone prototype and reflection</h2>
-      <p>I tested an early iPhone version with Expo Go. The recording shows adding a schedule, using the camera to create a draft description, saving the schedule, and editing it again. Seeing the dots on a real phone made icon size, text size, and the schedule panel's movement much more important than they appeared on a desktop. I am still refining those interactions.</p>
+      <h2>Phone prototype</h2>
+      <p>I used Codex to generate a phone app based on my web page, and I tested it in Expo Go. 
+        I improved the horizontal and vertical structure of the dot grid so it works better on a small screen, because in the future I want to turn it into a lock-screen widget.
+      </p>      
       <video controls playsinline preload="metadata" aria-label="Screen recording of the Focus Mosaic iPhone prototype">
         <source src="video/Weixin Videos2026-12-15_224204_669.mp4" type="video/mp4">
-        <a href="video/Weixin Videos2026-12-15_224204_669.mp4">Download the phone prototype recording</a>.
+        <a href="video/Weixin Videos2026-12-15_224204_669.mp4"></a>.
       </video>
-      <p>Next, I want to make the calendar more complete: improve schedule entry and image suggestions, connect the website and app to shared data, test a native lock-screen widget, and eventually publish the app. The Expo Go recording is a prototype, not an App Store release.</p>
+      <p>Next, I want to make the calendar more complete: improve schedule entry and image suggestions, connect the website and app to shared data, test a native lock-screen widget, and eventually publish the app.</p>
     </section>
 
-    <section aria-labelledby="sketches">
-      <h2 id="sketches">Early interaction sketches</h2>
-      <p>These sketches show how the idea changed from choosing one color for a calendar date to arranging a whole day in ten-minute circles.</p>
-      <div class="storyboard">
-        <figure>
-          <img src="images/capture-color.svg" width="360" height="200" alt="A blue bowl becomes one solid blue square.">
-          <figcaption>Start with an object or a photo.</figcaption>
-        </figure>
-        <figure>
-          <img src="images/choose-a-date.svg" width="360" height="200" alt="A blue square fills a selected calendar date labeled Mi.">
-          <figcaption>Early idea: place its color on a calendar date.</figcaption>
-        </figure>
-        <figure>
-          <img src="images/complete-an-activity.svg" width="360" height="200" alt="Marking an activity complete plays its note.">
-          <figcaption>Connect completion with sound.</figcaption>
-        </figure>
-        <figure>
-          <img src="images/play-the-month.svg" width="360" height="200" alt="Completed calendar dates form a melody.">
-          <figcaption>Early idea: play a longer calendar melody.</figcaption>
-        </figure>
-      </div>
-    </section>
   </main>
-  <footer>
-    <p>References: <a href="https://github.com/IDMNYU/DM-GY-6063-A-Creative-Coding-F26">Creative Coding course examples</a>; Apple Calendar interface screenshots; printed dot-calendar photograph. Week 8 also adapts techniques from the course's brightness and color-tracking examples. AI assistance is acknowledged above.</p>
-  </footer>
 </body>
 </html>

@@ -20,6 +20,7 @@ let guideKey = "focus-mosaic-first-guide-v1";
 let guideStage = "";
 let guide, guideMessage;
 let scheduleKey = "focus-mosaic-daily-schedules-v1";
+let monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 let mosaic, score, addButton, playButton, progress;
 let toolbar, activityForm, formResult;
@@ -29,7 +30,7 @@ let camera, cameraButton, takePhotoButton, pipeline, ocrLibrary;
 let scanNumber = 0;
 
 let schedules = [];
-let circles = [];
+let dots = [];
 let scheduledSlots = [];
 let today, lastMinute = -1;
 let editorDay, editingId;
@@ -78,7 +79,7 @@ function setup() {
 
   schedules = readSchedules();
   sizeGrid();
-  makeCircles();
+  makeDots();
   updateClock();
   guide = select("#first-guide").elt;
   guideMessage = select("#guide-message").elt;
@@ -99,16 +100,13 @@ function readSchedules() {
   }
 }
 
-function dayKey(date) {
-  return date.getFullYear() + "-" +
-    String(date.getMonth() + 1).padStart(2, "0") + "-" +
-    String(date.getDate()).padStart(2, "0");
+// Week 5 time: year(), month(), and day() give today's date. nf() pads the digits.
+function dayKey() {
+  return year() + "-" + nf(month(), 2, 0) + "-" + nf(day(), 2, 0);
 }
 
 function clockLabel(minutes) {
-  let hour = String(Math.floor(minutes / 60)).padStart(2, "0");
-  let minute = String(minutes % 60).padStart(2, "0");
-  return hour + ":" + minute;
+  return nf(floor(minutes / 60), 2, 0) + ":" + nf(minutes % 60, 2, 0);
 }
 
 function timeMinutes(value) {
@@ -125,79 +123,36 @@ function sizeGrid() {
   let narrow = window.matchMedia("(max-width: 700px)").matches;
   let columns = narrow ? pitches.length : slotCount / pitches.length;
   let rows = slotCount / columns;
-  let target = Math.sqrt(windowWidth * windowHeight / (4 * slotCount));
-  let step = Math.min(target, (windowWidth - 96) / columns, (windowHeight - 144) / rows);
-  mosaic.elt.style.setProperty("--step", (Math.max(8, Math.round(step)) * 2 / 3) + "px");
+  let target = sqrt(windowWidth * windowHeight / (4 * slotCount));
+  let step = min(target, (windowWidth - 96) / columns, (windowHeight - 144) / rows);
+  mosaic.elt.style.setProperty("--step", (max(8, round(step)) * 2 / 3) + "px");
 }
 
-function makeCircles() {
-  // Make each circle once, in time order. CSS arranges the same list for each screen.
-  for (let slot = 0; slot < slotCount; slot++) {
-    let circle = createButton("");
-    circle.attribute("type", "button");
-    circle.parent(score);
-    circle.mouseClicked(function () {
-      openSlot(slot);
+// One Dot object owns one ten-minute circle, in the same way Week 10 wraps a button in a class.
+class Dot {
+  constructor(_slot) {
+    this.slot = _slot;
+    this.pitch = pitches[_slot % pitches.length];
+    this.button = createButton("");
+    this.button.attribute("type", "button");
+    this.button.parent(score);
+    this.button.mouseClicked(function () {
+      openSlot(_slot);
     });
-    circle.elt.addEventListener("contextmenu", function (event) {
+    this.button.elt.addEventListener("contextmenu", function (event) {
       event.preventDefault();
-      let item = displayActivity(slot);
-      openEditor(item ? item.id : "", slot);
+      let item = displayActivity(_slot);
+      openEditor(item ? item.id : "", _slot);
     });
-    circles.push(circle);
-  }
-}
-
-function updateClock() {
-  let now = new Date();
-  let day = dayKey(now);
-  let minute = now.getHours() * 60 + now.getMinutes();
-  if (day === today && minute === lastMinute) return;
-
-  let newDay = day !== today;
-  today = day;
-  lastMinute = minute;
-  if (newDay) {
-    if (playing) stopScore();
-    collectSlots();
   }
 
-  progress.elt.textContent = now.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-  updateCircles();
-  positionGuide();
-}
-
-// A schedule fills every ten-minute slot it touches.
-function collectSlots() {
-  scheduledSlots = [];
-  for (let slot = 0; slot < slotCount; slot++) scheduledSlots.push([]);
-
-  for (let item of schedules) {
-    if (item.date !== today) continue;
-    let firstSlot = Math.floor(item.start / minutesPerSlot);
-    let endSlot = Math.ceil(item.end / minutesPerSlot);
-    for (let slot = firstSlot; slot < endSlot; slot++) scheduledSlots[slot].push(item);
-  }
-  renderPlaybackButton();
-}
-
-function displayActivity(slot) {
-  let items = scheduledSlots[slot];
-  // If schedules overlap, show an unfinished one first.
-  for (let item of items) {
-    if (!item.completedAt) return item;
-  }
-  return items[0];
-}
-
-function updateCircles() {
-  let nowSlot = Math.floor(lastMinute / minutesPerSlot);
-  for (let slot = 0; slot < slotCount; slot++) {
-    let circle = circles[slot];
-    let pitch = pitches[slot % pitches.length];
+  // Set the look, label, and tooltip of this circle for the current minute.
+  update(nowSlot) {
+    let circle = this.button;
+    let slot = this.slot;
     let start = slot * minutesPerSlot;
     let item = displayActivity(slot);
-    let label = clockLabel(start) + "–" + clockLabel(start + minutesPerSlot) + " · " + pitch.name;
+    let label = clockLabel(start) + "–" + clockLabel(start + minutesPerSlot) + " · " + this.pitch.name;
     circle.class("circle");
     circle.elt.style.color = "";
     if (slot < nowSlot && !item) circle.addClass("elapsed");
@@ -218,7 +173,7 @@ function updateCircles() {
       for (let activity of scheduledSlots[slot]) names.push(activity.label);
       label += " · " + names.join(", ");
     }
-    if (item && slot !== nowSlot && Math.floor(slot / pitches.length) === playingColumn) circle.addClass("playing");
+    if (item && slot !== nowSlot && floor(slot / pitches.length) === playingColumn) circle.addClass("playing");
     circle.attribute("aria-label", label);
     if (item) {
       let details = [];
@@ -232,13 +187,69 @@ function updateCircles() {
   }
 }
 
+function makeDots() {
+  // Make each dot once, in time order. CSS arranges the same list for each screen.
+  for (let slot = 0; slot < slotCount; slot++) {
+    dots.push(new Dot(slot));
+  }
+}
+
+function updateClock() {
+  // Week 5 time: hour() and minute() read the clock.
+  let todayKey = dayKey();
+  let nowMinute = hour() * 60 + minute();
+  if (todayKey === today && nowMinute === lastMinute) return;
+
+  let newDay = todayKey !== today;
+  today = todayKey;
+  lastMinute = nowMinute;
+  if (newDay) {
+    if (playing) stopScore();
+    collectSlots();
+  }
+
+  progress.elt.textContent = monthNames[month() - 1] + " " + day();
+  updateCircles();
+  positionGuide();
+}
+
+// A schedule fills every ten-minute slot it touches.
+function collectSlots() {
+  scheduledSlots = [];
+  for (let slot = 0; slot < slotCount; slot++) scheduledSlots.push([]);
+
+  for (let item of schedules) {
+    if (item.date !== today) continue;
+    let firstSlot = floor(item.start / minutesPerSlot);
+    let endSlot = ceil(item.end / minutesPerSlot);
+    for (let slot = firstSlot; slot < endSlot; slot++) scheduledSlots[slot].push(item);
+  }
+  renderPlaybackButton();
+}
+
+function displayActivity(slot) {
+  let items = scheduledSlots[slot];
+  // If schedules overlap, show an unfinished one first.
+  for (let item of items) {
+    if (!item.completedAt) return item;
+  }
+  return items[0];
+}
+
+function updateCircles() {
+  let nowSlot = floor(lastMinute / minutesPerSlot);
+  for (let i = 0; i < dots.length; i++) {
+    dots[i].update(nowSlot);
+  }
+}
+
 // Open the form, or complete an activity by clicking one of its dots.
 function toggleEditor() {
   if (!toolbar.elt.inert) {
     closeEditor();
     return;
   }
-  openEditor("", Math.floor(lastMinute / minutesPerSlot));
+  openEditor("", floor(lastMinute / minutesPerSlot));
 }
 
 function openSlot(slot) {
@@ -652,7 +663,7 @@ function draw() {
     if (scheduledSlots[first + row].length) playNote(row, 0.10);
   }
   updateCircles();
-  circles[first].elt.scrollIntoView({ block: "nearest", inline: "nearest" });
+  dots[first].button.elt.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 function stopScore() {
@@ -692,7 +703,7 @@ function positionGuide() {
   let height = guide.offsetHeight;
   if (guideStage === "now") {
     let grid = score.elt.getBoundingClientRect();
-    let dot = circles[0].elt.getBoundingClientRect();
+    let dot = dots[0].button.elt.getBoundingClientRect();
     guide.style.left = dot.left + "px";
     guide.style.top = (grid.top - height - 12) + "px";
     return;
@@ -700,8 +711,8 @@ function positionGuide() {
 
   let box = playButton.elt.getBoundingClientRect();
   let width = guide.offsetWidth;
-  guide.style.left = Math.max(16, Math.min(windowWidth - width - 16, box.right - width)) + "px";
-  guide.style.top = Math.max(16, Math.min(windowHeight - height - 16, box.top - height - 12)) + "px";
+  guide.style.left = max(16, min(windowWidth - width - 16, box.right - width)) + "px";
+  guide.style.top = max(16, min(windowHeight - height - 16, box.top - height - 12)) + "px";
 }
 
 function finishGuide() {
@@ -716,13 +727,12 @@ function finishGuide() {
 
 function highlightNewSchedule(item) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  let start = Math.floor(item.start / minutesPerSlot);
-  let end = Math.ceil(item.end / minutesPerSlot);
+  let start = floor(item.start / minutesPerSlot);
+  let end = ceil(item.end / minutesPerSlot);
   for (let slot = start; slot < end; slot++) {
-    let dot = circles[slot].elt;
+    let dot = dots[slot].button.elt;
     if (!dot.classList.contains("now")) {
       dot.animate([{ filter: "brightness(1.6)" }, { filter: "brightness(1)" }], 700);
     }
   }
 }
-

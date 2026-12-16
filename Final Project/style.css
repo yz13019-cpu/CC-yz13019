@@ -63,17 +63,10 @@ figcaption {
 
 .storyboard img {
   display: block;
-  width: 100%;
+  width: auto;
+  max-width: 100%;
   height: auto;
   border-radius: 6px;
-  background: #e5e3d8;
-}
-
-footer {
-  border-top: 1px solid;
-  padding-top: 14px;
-  color: #555e55;
-  font-size: .85rem;
 }
 
 @media (max-width: 650px) {
@@ -104,10 +97,9 @@ footer {
 .inspiration-grid img,
 .reference-grid img {
   display: block;
-  width: 100%;
-  height: 260px;
-  object-fit: contain;
-  background: #e5e3d8;
+  width: auto;
+  max-width: 100%;
+  height: auto;
   border-radius: 6px;
 }
 
@@ -126,4 +118,3 @@ video {
     grid-template-columns: 1fr;
   }
 }
-
