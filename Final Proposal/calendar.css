@@ -4,8 +4,8 @@
 
 body {
   margin: 0;
-  background-color: #f3e7d6;
-  color: #29251e;
+  background: #191919;
+  color: #f2f2f2;
   font-family: "Segoe UI", sans-serif;
 }
 
@@ -14,9 +14,16 @@ body {
 }
 
 #mosaic {
+  --edge: clamp(16px, 3vw, 44px);
+  /* The sketch sets the spacing. The dot is smaller than its grid cell. */
+  --step: min(24px, 4.9vw);
+  --dot: calc(var(--step) * .61);
   position: relative;
-  height: 100vh;
-  padding: 0 2.5%;
+  display: grid;
+  align-items: center;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: 0 var(--edge);
 }
 
 button, input, textarea {
@@ -26,9 +33,9 @@ button, input, textarea {
 
 button {
   padding: 6px 10px;
-  border: 1px solid #96836a;
+  border: 1px solid #666;
   border-radius: 5px;
-  background-color: transparent;
+  background: transparent;
   cursor: pointer;
 }
 
@@ -42,72 +49,52 @@ button:disabled {
   outline-offset: 3px;
 }
 
-/* Each row holds the circles for one note. */
-.board, .score-viewport {
-  height: 100%;
-}
-
-.score-viewport {
-  overflow: auto;
-}
-
-.score-grid {
-  margin: 0 auto;
-}
-
-.score-row {
+/* The date, add button, legend, and player share the same screen inset. */
+.controls, .score-footer {
+  position: fixed;
+  left: var(--edge);
+  right: var(--edge);
   display: flex;
-}
-
-.circle {
-  position: relative;
-  display: block;
-  flex-shrink: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background-color: #e5d3b4;
-  color: #9d3d61;
-}
-
-.circle.pending {
-  background-color: currentColor;
-}
-
-.circle.completed {
-  border: 3px solid currentColor;
-}
-
-.circle.completed::before {
-  content: "";
-  position: absolute;
-  top: 31%;
-  left: 31%;
-  width: 38%;
-  height: 38%;
-  border-radius: 50%;
-  background-color: currentColor;
-}
-
-button.circle:hover, button.circle:focus-visible {
-  outline: none;
-  filter: brightness(.87);
-}
-
-.circle.playing {
-  filter: brightness(1.15);
-}
-
-/* The play button and the toolbar button sit at the same height. */
-.controls, .drawer {
-  position: absolute;
-  top: 10%;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 2;
 }
 
 .controls {
-  left: 2.5%;
-  right: 2.5%;
-  z-index: 1;
+  top: var(--edge);
+}
+
+.score-footer {
+  bottom: var(--edge);
+  gap: 12px;
+  pointer-events: none;
+}
+
+#day-progress {
+  margin: 0;
+  color: #bcbcbc;
+  font-size: 16px;
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  font-size: 22px;
+}
+
+#add-activity {
+  font-size: 32px;
+  line-height: 1;
+}
+
+#play {
+  flex-shrink: 0;
+  margin-left: auto;
+  pointer-events: auto;
 }
 
 .legend, .legend li {
@@ -116,13 +103,13 @@ button.circle:hover, button.circle:focus-visible {
 }
 
 .legend {
-  width: 44%;
   flex-wrap: wrap;
   gap: 5px 14px;
   padding: 0;
-  margin: 9px 0 0;
+  margin: 0;
   list-style: none;
   font-size: 14px;
+  pointer-events: auto;
 }
 
 .legend li {
@@ -130,106 +117,201 @@ button.circle:hover, button.circle:focus-visible {
 }
 
 .legend .circle {
-  width: 19px;
-  height: 19px;
+  width: 14px;
+  height: 14px;
 }
 
 .circle.example {
-  color: #23738e;
+  color: #779db9;
 }
 
-.icon-button {
-  display: flex;
-  justify-content: center;
+.board {
+  min-width: 0;
+}
+
+.score-viewport {
+  overflow: auto;
+  padding: 4px 5px 6px;
+}
+
+.score-layout {
+  display: grid;
+  grid-template-columns: max-content auto;
+  grid-template-areas: ". times" "pitches score";
+  width: max-content;
+  margin: auto;
+  gap: 8px 10px;
+}
+
+.score-times, .score-pitches {
+  display: grid;
+  color: #bcbcbc;
+  font-size: 13px;
   align-items: center;
-  width: 38px;
-  height: 38px;
+}
+
+.score-times {
+  grid-area: times;
+  grid-template-columns: repeat(6, calc(3 * var(--step)));
+}
+
+.score-pitches {
+  grid-area: pitches;
+  grid-template-rows: repeat(8, var(--step));
+  text-align: right;
+}
+
+.score-times, .score-pitches, .legend {
+  visibility: hidden;
+}
+
+.drawer-open .score-times, .drawer-open .score-pitches, .drawer-open .legend {
+  visibility: visible;
+}
+
+/* The desktop grid fills one column at a time. */
+.score-grid {
+  grid-area: score;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: repeat(18, var(--step));
+  grid-template-rows: repeat(8, var(--step));
+}
+
+.circle {
+  position: relative;
+  display: block;
+  place-self: center;
+  width: var(--dot);
+  height: var(--dot);
   padding: 0;
   border: 0;
+  border-radius: 50%;
+  background: #3e3e3e;
+  color: #f2f2f2;
 }
 
-#play {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  margin-left: -19px;
-  font-size: 22px;
+.circle.elapsed {
+  background: #f2f2f2;
 }
 
-#play:focus-visible, #hide-tools:focus-visible {
-  outline: none;
-  color: #23738e;
+.circle.pending {
+  background: currentColor;
 }
 
-/* The toolbar */
-.drawer {
-  right: 3%;
-  width: 304px;
+.circle.completed {
+  background: transparent;
+  border: 2px solid currentColor;
+}
+
+.circle.now {
+  background: #ee774c;
+}
+
+button.circle:hover, button.circle:focus-visible {
+  filter: brightness(.87);
+}
+
+button.circle:focus-visible, .circle.playing {
+  z-index: 1;
+}
+
+button.circle.pending, button.circle.completed {
   z-index: 2;
 }
 
-#hide-tools {
+button.circle.now {
+  z-index: 3;
+  animation: dot-breathe 1s ease-in-out infinite;
+}
+
+.circle.playing {
+  outline: 1px solid #f2f2f2;
+  outline-offset: 2px;
+  filter: brightness(1.22);
+}
+
+@keyframes dot-breathe {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: .45;
+    transform: scale(.86);
+  }
+}
+
+/* Schedule editor */
+.drawer {
   position: absolute;
-  top: 0;
-  left: -46px;
+  top: calc(var(--edge) + 44px);
+  right: var(--edge);
+  width: min(304px, 95%);
+  z-index: 3;
 }
 
 .toolbar {
-  position: absolute;
-  top: 0;
-  left: 0;
   width: 100%;
-  max-height: 80vh;
+  max-height: 76vh;
   overflow: auto;
   padding: 16px;
-  border: 1px solid #c9b8a0;
+  border: 1px solid #414141;
   border-radius: 18px;
-  background-color: rgba(250, 241, 225, .86);
+  background: #242424;
   box-shadow: 0 10px 30px rgba(41, 37, 30, .15);
   opacity: 0;
   visibility: hidden;
-  transform: translateX(-14px);
+  transform: translateY(-8px);
   transition: transform .3s, opacity .3s, visibility .3s;
 }
 
 .drawer-open .toolbar {
   opacity: 1;
   visibility: visible;
-  transform: translateX(0);
+  transform: translateY(0);
 }
 
-.hint {
-  margin: 3px 0;
-  color: #61564a;
-  font-size: 14px;
+#activity, .time-fields input {
+  display: block;
+  width: 100%;
+  margin: 4px 0 8px;
+  padding: 5px;
+  border: 1px solid #666;
+  border-radius: 4px;
+  background: #191919;
+  color-scheme: dark;
 }
 
 #activity {
-  display: block;
-  width: 100%;
-  margin: 6px 0 8px;
-  padding: 5px;
-  border: 1px solid #96836a;
-  border-radius: 4px;
-  background-color: #fff8ec;
   resize: vertical;
 }
 
-#scan, #save-activity {
-  border-radius: 8px;
+.time-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
 }
 
 #save-activity {
+  margin-left: auto;
   border-color: #29251e;
-  background-color: #29251e;
-  color: #fff8ec;
+  border-radius: 8px;
+  background: #eee;
+  color: #191919;
 }
 
-#scan-tools, #scan-result {
+.hint {
+  margin: 4px 0;
+  color: #bcbcbc;
+  font-size: 14px;
+}
+
+#scan-tools, #scan-result, .activity-options, .form-actions {
   margin-top: 8px;
 }
 
-#scan-result:empty {
+#scan-result:empty, #form-result:empty {
   display: none;
 }
 
@@ -241,14 +323,15 @@ button.circle:hover, button.circle:focus-visible {
   border-radius: 4px;
 }
 
-.scan-controls, .form-actions, .color-field {
+.scan-controls, .activity-options, .form-actions, .color-field {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
-.scan-controls {
-  flex-wrap: wrap;
+.activity-options {
+  justify-content: space-between;
 }
 
 .scan-controls button {
@@ -256,134 +339,82 @@ button.circle:hover, button.circle:focus-visible {
   font-size: 14px;
 }
 
-.form-actions {
-  justify-content: space-between;
-  margin-top: 8px;
+/* The middle tip sits inside the editor. The other tips float above the page. */
+#first-guide {
+  position: fixed;
+  z-index: 4;
+  width: min(238px, calc(100vw - 32px));
+  padding: 10px 12px;
+  border: 1px solid #666;
+  border-radius: 10px;
+  background: #242424;
+  color: #f2f2f2;
+  font-size: 13px;
 }
 
-/* The three menu lines turn into an X. */
-.toolbar-icon {
-  position: relative;
-  width: 18px;
-  height: 14px;
+#first-guide[data-stage="editor"] {
+  position: static;
+  width: auto;
+  margin-bottom: 12px;
 }
 
-.toolbar-icon span {
-  position: absolute;
-  top: 6px;
-  left: 0;
-  width: 18px;
-  height: 2px;
-  border-radius: 1px;
-  background-color: currentColor;
-  transition: transform .3s, opacity .3s;
+#guide-message {
+  margin: 0;
+  line-height: 1.4;
 }
 
-.top-line {
-  transform: translateY(-5px);
+#skip-guide {
+  margin: 5px 0 0;
+  padding: 0;
+  border: 0;
+  color: #bcbcbc;
+  text-decoration: underline;
 }
 
-.bottom-line {
-  transform: translateY(5px);
-}
-
-.drawer-open .top-line {
-  transform: rotate(45deg);
-}
-
-.drawer-open .middle-line {
-  opacity: 0;
-}
-
-.drawer-open .bottom-line {
-  transform: rotate(-45deg);
-}
-
-/* Only the center circle shows at the start of the tutorial. */
-[data-tutorial] #hide-tools,
-[data-tutorial="intro"] .controls {
-  visibility: hidden;
-}
-
-[data-tutorial] .legend,
-[data-tutorial] #slot-label,
-[data-tutorial] #activity-state {
-  display: none;
-}
-
-[data-tutorial] .score-viewport {
-  overflow: hidden;
-}
-
-[data-tutorial="intro"] .circle:not(.guide) {
-  visibility: hidden;
-}
-
-button.circle[aria-hidden="true"] {
-  pointer-events: none;
-}
-
-.guide {
-  z-index: 1;
-}
-
-.ripple::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border: 2px solid currentColor;
-  border-radius: 50%;
-  pointer-events: none;
-  animation: ripple 1.15s ease-out infinite;
-}
-
-@keyframes ripple {
-  from {
-    transform: scale(1);
-    opacity: .85;
-  }
-  to {
-    transform: scale(1.8);
-    opacity: 0;
-  }
-}
-
-[data-tutorial="playing"] #play {
-  opacity: 1;
-  color: #23738e;
-}
-
-[data-tutorial="edit"] #activity {
-  outline: 2px solid #23738e;
-  outline-offset: 2px;
-}
-
-@media (max-width: 650px) {
-  .legend {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 3px;
-    font-size: 13px;
+@media (max-width: 700px) {
+  #mosaic {
+    --step: min(24px, 11vw);
   }
 
-  .legend .circle {
-    width: 15px;
-    height: 15px;
+  .controls {
+    padding-top: 18px;
   }
-}
 
-@media (max-width: 440px) {
-  .drawer {
-    width: 68%;
+  .score-layout {
+    grid-template-columns: auto;
+    grid-template-areas: "times" "pitches" "score";
+    gap: 5px;
+  }
+
+  .score-times {
+    display: none;
+  }
+
+  .drawer-open .score-times {
+    display: grid;
+    grid-template-columns: repeat(6, auto);
+    font-size: 10px;
+  }
+
+  .score-pitches {
+    grid-template-columns: repeat(8, var(--step));
+    grid-template-rows: auto;
+    text-align: center;
+  }
+
+  .score-grid {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(8, var(--step));
+    grid-template-rows: repeat(18, var(--step));
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .toolbar, .toolbar-icon span {
+  .toolbar {
     transition: none;
   }
 
-  .ripple::after {
+  button.circle.now {
     animation: none;
   }
 }

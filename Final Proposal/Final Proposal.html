@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Focus Mosaic | Final Proposal</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <p>Creative Coding · Final Proposal</p>
+    <h1>Focus Mosaic</h1>
+    <p>Yuwei Zhang</p>
+    <p>A calendar that turns one day into color, rhythm, and sound.</p>
+  </header>
+  <main>
+    <p><a class="demo-link" href="calendar.html">Open the calendar prototype ↗</a></p>
+
+    <section>
+      <h2>Where the idea began</h2>
+      <p>In my <a href="../week5/">Week 5 Clocks</a> sketch, I used repeated ellipses, color, and motion to make passing time visible. In my <a href="../week8/">Week 8 Self Portrait</a>, I converted a live camera image into a grid and picked color from the image. Focus Mosaic combines those experiments: a repeating shape becomes a clock, while a photo can become the starting point for a schedule.</p>
+      <div class="inspiration-grid">
+        <figure>
+          <img src="images/week5-clocks.png" alt="Week 5 Clocks: orange moving ellipses and green rings on a blue background." loading="lazy">
+          <figcaption>Week 5 Clocks — repeated shapes show seconds, minutes, and hours.</figcaption>
+        </figure>
+        <figure>
+          <img src="images/week8-self-portrait.png" alt="Week 8 Self Portrait: a camera image translated into a grid of colored blocks." loading="lazy">
+          <figcaption>Week 8 Self Portrait — a camera image becomes a grid of color.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section>
+      <h2>Visual and interaction references</h2>
+      <p>I studied the iPhone Calendar's clear add button, readable event form, and day timeline. I also looked at a printed calendar made from rows of colored circles. These are references for navigation, scale, and visual rhythm; Focus Mosaic uses its own ten-minute dot system.</p>
+      <div class="reference-grid">
+        <figure>
+          <img src="images/reference-apple-event.jpg" alt="Apple Calendar event form with title and start and end time controls." loading="lazy">
+          <figcaption>Apple Calendar — event entry and time controls.</figcaption>
+        </figure>
+        <figure>
+          <img src="images/reference-apple-day.jpg" alt="Apple Calendar day view with a visible add button and hour-by-hour timeline." loading="lazy">
+          <figcaption>Apple Calendar — day navigation and icon scale.</figcaption>
+        </figure>
+        <figure>
+          <img src="images/reference-dot-calendar.jpg" alt="A printed calendar constructed from repeated rows of colorful circles." loading="lazy">
+          <figcaption>Dot calendar — color and repeated circles as a visual language.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section>
+      <h2>From proposal to working prototype</h2>
+      <p>The current website divides 24 hours into 144 circles, each representing ten minutes. White marks elapsed empty time, gray marks upcoming empty time, and a breathing orange circle marks the present. A schedule colors its time slots; a completed schedule becomes an outline. The desktop grid runs horizontally, while the phone version uses eight columns and eighteen rows.</p>
+      <p>The + button opens a schedule editor for a start time, end time, activity, and color. A photo or camera image can also be analyzed to draft the activity text, which I can edit before saving. On the website I can hover to read a schedule and click its dots to mark it complete. Playback follows time order: the eight pitch positions in each group sound together when they contain schedules.</p>
+    </section>
+
+    <section>
+      <h2>What I had to learn</h2>
+      <p>The course's p5.js examples gave me the foundations for drawing, time, camera pixels, and sound. My own design question was how to make these ideas behave like a usable calendar. Mapping start and end times into ten-minute cells, keeping a schedule consistent across all of its circles, and making the same data readable on a wide screen and a narrow phone took more planning than a single sketch.</p>
+      <p>Photo recognition, saved and editable schedules, and a separate Expo phone app go beyond the class examples I used. Image recognition can be slow or describe the wrong object, so its result remains an editable suggestion. I used AI assistance to develop and debug parts of the web prototype and to create the initial Expo app; the visual concept and the Week 5 and Week 8 sketches are my starting work. The web and phone prototypes currently store schedules separately, so cross-device syncing remains unfinished.</p>
+    </section>
+
+    <section>
+      <h2>Phone prototype and reflection</h2>
+      <p>I tested an early iPhone version with Expo Go. The recording shows adding a schedule, using the camera to create a draft description, saving the schedule, and editing it again. Seeing the dots on a real phone made icon size, text size, and the schedule panel's movement much more important than they appeared on a desktop. I am still refining those interactions.</p>
+      <video controls playsinline preload="metadata" aria-label="Screen recording of the Focus Mosaic iPhone prototype">
+        <source src="video/Weixin Videos2026-12-15_224204_669.mp4" type="video/mp4">
+        <a href="video/Weixin Videos2026-12-15_224204_669.mp4">Download the phone prototype recording</a>.
+      </video>
+      <p>Next, I want to make the calendar more complete: improve schedule entry and image suggestions, connect the website and app to shared data, test a native lock-screen widget, and eventually publish the app. The Expo Go recording is a prototype, not an App Store release.</p>
+    </section>
+
+    <section aria-labelledby="sketches">
+      <h2 id="sketches">Early interaction sketches</h2>
+      <p>These sketches show how the idea changed from choosing one color for a calendar date to arranging a whole day in ten-minute circles.</p>
+      <div class="storyboard">
+        <figure>
+          <img src="images/capture-color.svg" width="360" height="200" alt="A blue bowl becomes one solid blue square.">
+          <figcaption>Start with an object or a photo.</figcaption>
+        </figure>
+        <figure>
+          <img src="images/choose-a-date.svg" width="360" height="200" alt="A blue square fills a selected calendar date labeled Mi.">
+          <figcaption>Early idea: place its color on a calendar date.</figcaption>
+        </figure>
+        <figure>
+          <img src="images/complete-an-activity.svg" width="360" height="200" alt="Marking an activity complete plays its note.">
+          <figcaption>Connect completion with sound.</figcaption>
+        </figure>
+        <figure>
+          <img src="images/play-the-month.svg" width="360" height="200" alt="Completed calendar dates form a melody.">
+          <figcaption>Early idea: play a longer calendar melody.</figcaption>
+        </figure>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <p>References: <a href="https://github.com/IDMNYU/DM-GY-6063-A-Creative-Coding-F26">Creative Coding course examples</a>; Apple Calendar interface screenshots; printed dot-calendar photograph. Week 8 also adapts techniques from the course's brightness and color-tracking examples. AI assistance is acknowledged above.</p>
+  </footer>
+</body>
+</html>

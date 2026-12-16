@@ -1,372 +1,393 @@
+// Browser libraries for turning pictures into schedule drafts.
 let modelURL = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2";
-let pitches = [
-  { name: "Do ↑", frequency: 523.25 },
-  { name: "Ti", frequency: 493.88 },
-  { name: "La", frequency: 440 },
-  { name: "Sol", frequency: 392 },
-  { name: "Fa", frequency: 349.23 },
-  { name: "Mi", frequency: 329.63 },
-  { name: "Re", frequency: 293.66 },
-  { name: "Do", frequency: 261.63 },
-  { name: "Ti ↓", frequency: 246.94 }
-];
-let rowColors = ["#963b5e", "#b94b69", "#2b80a4", "#867c27", "#a84360", "#dc542c", "#837a73", "#1e708b", "#d4a42e"];
-let boardKey = "focus-mosaic-board-v1";
-let tutorialKey = "focus-mosaic-center-tutorial-finished";
+let ocrURL = "https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js";
 
-let mosaic, score, viewport, toolbar, toolbarButton, playButton;
-let activityForm, activityInput, colorInput, saveButton;
-let chooseCircleHint, slotLabel, activityState;
-let scanButton, scanTools, scanInput, scanPreview, scanResult;
-let camera, cameraButton, takePhotoButton, pipeline;
-let activities = [];
-let circles = [];
-let columns = 0;
-let selectedSlot;
-let guideSlot;
-let tutorialActivity;
+// Each column uses the same eight notes, from low Do to high Do.
+let pitches = [
+  { name: "Do", frequency: 261.63},
+  { name: "Re", frequency: 293.66},
+  { name: "Mi", frequency: 329.63},
+  { name: "Fa", frequency: 349.23},
+  { name: "Sol", frequency: 392},
+  { name: "La", frequency: 440},
+  { name: "Ti", frequency: 493.88},
+  { name: "Do ↑", frequency: 523.25}
+];
+let minutesPerSlot = 10;
+let minutesPerDay = 24 * 60;
+let slotCount = minutesPerDay / minutesPerSlot;
+let guideKey = "focus-mosaic-first-guide-v1";
+let guideStage = "";
+let guide, guideMessage;
+let scheduleKey = "focus-mosaic-daily-schedules-v1";
+
+let mosaic, score, addButton, playButton, progress;
+let toolbar, activityForm, formResult;
+let activityInput, startInput, endInput, colorInput, saveButton;
+let scanTools, scanInput, scanPreview, scanResult;
+let camera, cameraButton, takePhotoButton, pipeline, ocrLibrary;
 let scanNumber = 0;
 
+let schedules = [];
+let circles = [];
+let scheduledSlots = [];
+let today, lastMinute = -1;
+let editorDay, editingId;
+
 let notes = [];
+let playbackSlots = [];
 let playing = false;
-let currentBeat = -1;
-let lastBeat = 0;
-let startTime;
+let startingPlayback = false;
+let playingColumn = -1;
+let playbackIndex = 0;
+let nextNoteTime = 0;
 let beatLength = 0.4;
 
 function setup() {
   noCanvas();
   mosaic = select("#mosaic");
   score = select("#score-grid");
-  viewport = select("#score-viewport");
-  toolbar = select("#tools");
-  toolbarButton = select("#hide-tools");
+  addButton = select("#add-activity");
   playButton = select("#play");
+  progress = select("#day-progress");
+  toolbar = select("#tools");
   activityForm = select("#activity-form");
+  formResult = select("#form-result");
   activityInput = select("#activity");
+  startInput = select("#start-time");
+  endInput = select("#end-time");
   colorInput = select("#activity-color");
   saveButton = select("#save-activity");
-  chooseCircleHint = select("#choose-circle");
-  slotLabel = select("#slot-label");
-  activityState = select("#activity-state");
-  scanButton = select("#scan");
+
   scanTools = select("#scan-tools");
   scanPreview = select("#scan-preview");
   scanResult = select("#scan-result");
   cameraButton = select("#open-camera");
   takePhotoButton = select("#take-photo");
-
   scanInput = createFileInput(readPhoto);
   scanInput.parent(scanTools);
   scanInput.attribute("accept", "image/*");
   scanInput.hide();
 
-  toolbarButton.mouseClicked(toggleToolbar);
+  addButton.mouseClicked(toggleEditor);
   playButton.mouseClicked(togglePlayback);
-  scanButton.mouseClicked(toggleScan);
+  activityForm.elt.addEventListener("submit", saveSchedule);
   select("#choose-photo").mouseClicked(choosePhoto);
   cameraButton.mouseClicked(openCamera);
   takePhotoButton.mouseClicked(takePhoto);
-  activityForm.elt.addEventListener("submit", saveActivity);
 
-  activities = loadActivities();
-  if (localStorage.getItem(tutorialKey) === "yes") {
-    mosaic.elt.removeAttribute("data-tutorial");
+  schedules = readSchedules();
+  sizeGrid();
+  makeCircles();
+  updateClock();
+  guide = select("#first-guide").elt;
+  guideMessage = select("#guide-message").elt;
+  select("#skip-guide").mouseClicked(finishGuide);
+  if (!guideFinished()) showGuide("now");
+}
+
+// Read the same list that saveSchedule writes to this browser.
+function readSchedules() {
+  try {
+    let saved = localStorage.getItem(scheduleKey);
+    if (saved === null) return [];
+    let list = JSON.parse(saved);
+    if (Array.isArray(list)) return list;
+    return [];
+  } catch (error) {
+    return [];
   }
+}
 
-  renderGrid();
-  renderActivity();
-  renderPlaybackButton();
+function dayKey(date) {
+  return date.getFullYear() + "-" +
+    String(date.getMonth() + 1).padStart(2, "0") + "-" +
+    String(date.getDate()).padStart(2, "0");
+}
+
+function clockLabel(minutes) {
+  let hour = String(Math.floor(minutes / 60)).padStart(2, "0");
+  let minute = String(minutes % 60).padStart(2, "0");
+  return hour + ":" + minute;
+}
+
+function timeMinutes(value) {
+  let parts = value.split(":");
+  return Number(parts[0]) * 60 + Number(parts[1]);
 }
 
 function windowResized() {
-  renderGrid();
+  sizeGrid();
+  positionGuide();
 }
 
-function keyPressed() {
-  if (keyCode === ESCAPE && !mosaic.attribute("data-tutorial") && !toolbar.elt.inert) {
-    setToolbar(false);
-    toolbarButton.elt.focus();
+function sizeGrid() {
+  let narrow = window.matchMedia("(max-width: 700px)").matches;
+  let columns = narrow ? pitches.length : slotCount / pitches.length;
+  let rows = slotCount / columns;
+  let target = Math.sqrt(windowWidth * windowHeight / (4 * slotCount));
+  let step = Math.min(target, (windowWidth - 96) / columns, (windowHeight - 144) / rows);
+  mosaic.elt.style.setProperty("--step", (Math.max(8, Math.round(step)) * 2 / 3) + "px");
+}
+
+function makeCircles() {
+  // Make each circle once, in time order. CSS arranges the same list for each screen.
+  for (let slot = 0; slot < slotCount; slot++) {
+    let circle = createButton("");
+    circle.attribute("type", "button");
+    circle.parent(score);
+    circle.mouseClicked(function () {
+      openSlot(slot);
+    });
+    circle.elt.addEventListener("contextmenu", function (event) {
+      event.preventDefault();
+      let item = displayActivity(slot);
+      openEditor(item ? item.id : "", slot);
+    });
+    circles.push(circle);
   }
 }
 
-// Bring the earlier calendar's activities into the single board once.
-function loadActivities() {
-  let saved = localStorage.getItem(boardKey);
-  if (saved !== null) return JSON.parse(saved);
+function updateClock() {
+  let now = new Date();
+  let day = dayKey(now);
+  let minute = now.getHours() * 60 + now.getMinutes();
+  if (day === today && minute === lastMinute) return;
 
-  let oldBoard = JSON.parse(localStorage.getItem("focus-mosaic-calendar-v1") || "[]");
-  let board = [];
-  let oldTutorial = localStorage.getItem("focus-mosaic-tutorial-finished") === "yes";
-  let occupied = [];
-  let repeated = [];
-
-  for (let item of oldBoard) {
-    if (Number.isInteger(item.slot) && item.slot >= 0 && item.slot < 64) {
-      item.row = Math.floor(item.slot / 8);
-      item.beat = item.slot % 8;
-    }
-    if (oldTutorial && item.row === 0 && item.beat === 0 && item.completedAt) {
-      oldTutorial = false;
-      continue;
-    }
-    delete item.slot;
-    if (!Number.isInteger(item.row) || item.row < 0 || item.row >= pitches.length) item.row = 0;
-    if (!Number.isInteger(item.beat) || item.beat < 0) item.beat = 0;
-    let position = item.beat * pitches.length + item.row;
-    if (occupied[position]) repeated.push(item);
-    else occupied[position] = true;
-    board.push(item);
+  let newDay = day !== today;
+  today = day;
+  lastMinute = minute;
+  if (newDay) {
+    if (playing) stopScore();
+    collectSlots();
   }
 
-  for (let item of repeated) {
-    while (occupied[item.beat * pitches.length + item.row]) item.beat++;
-    occupied[item.beat * pitches.length + item.row] = true;
-  }
-
-  localStorage.setItem(boardKey, JSON.stringify(board));
-  return board;
-}
-
-function saveActivities() {
-  localStorage.setItem(boardKey, JSON.stringify(activities));
-}
-
-function activityAt(row, beat) {
-  for (let item of activities) {
-    if (item.row === row && item.beat === beat) return item;
-  }
-}
-
-function slotName(row, beat) {
-  return pitches[row].name + " · Beat " + (beat + 1);
-}
-
-// Course-style nested loops build the rows and beats of this score.
-function renderGrid() {
-  let boardWidth = viewport.elt.clientWidth;
-  let boardHeight = viewport.elt.offsetHeight;
-  let idealStep = Math.min(44, boardHeight * 0.58 / pitches.length);
-  let visibleColumns = Math.max(11, Math.ceil(boardWidth / idealStep));
-  if (visibleColumns % 2 === 0) visibleColumns++;
-
-  let step = boardWidth / visibleColumns;
-  let topSpace = (boardHeight - step * pitches.length) / 2;
-  score.style("margin-top", topSpace + "px");
-  guideSlot = { row: Math.floor(pitches.length / 2), beat: Math.floor(visibleColumns / 2) };
-  if (mosaic.attribute("data-tutorial") === "edit") selectedSlot = guideSlot;
-
-  let columnCount = visibleColumns;
-  for (let item of activities) columnCount = Math.max(columnCount, item.beat + 1);
-  if (selectedSlot) columnCount = Math.max(columnCount, selectedSlot.beat + 1);
-  if (columnCount % 2 === 0) columnCount++;
-  score.style("width", step * columnCount + "px");
-
-  if (columnCount !== columns) {
-    columns = columnCount;
-    score.html("");
-    circles = [];
-    for (let row = 0; row < pitches.length; row++) {
-      let rowElement = createDiv("");
-      rowElement.addClass("score-row");
-      rowElement.parent(score);
-      for (let beat = 0; beat < columns; beat++) {
-        let circle = createButton("");
-        circle.attribute("type", "button");
-        circle.parent(rowElement);
-        circle.mouseClicked(function () {
-          selectCircle(row, beat);
-        });
-        circles.push(circle);
-      }
-    }
-  }
-  for (let circle of circles) {
-    circle.style("width", step + "px");
-    circle.style("height", step + "px");
-  }
+  progress.elt.textContent = now.toLocaleDateString(undefined, { month: "short", day: "numeric" });
   updateCircles();
+  positionGuide();
+}
+
+// A schedule fills every ten-minute slot it touches.
+function collectSlots() {
+  scheduledSlots = [];
+  for (let slot = 0; slot < slotCount; slot++) scheduledSlots.push([]);
+
+  for (let item of schedules) {
+    if (item.date !== today) continue;
+    let firstSlot = Math.floor(item.start / minutesPerSlot);
+    let endSlot = Math.ceil(item.end / minutesPerSlot);
+    for (let slot = firstSlot; slot < endSlot; slot++) scheduledSlots[slot].push(item);
+  }
+  renderPlaybackButton();
+}
+
+function displayActivity(slot) {
+  let items = scheduledSlots[slot];
+  // If schedules overlap, show an unfinished one first.
+  for (let item of items) {
+    if (!item.completedAt) return item;
+  }
+  return items[0];
 }
 
 function updateCircles() {
-  let stage = mosaic.attribute("data-tutorial");
-  for (let row = 0; row < pitches.length; row++) {
-    for (let beat = 0; beat < columns; beat++) {
-      let circle = circles[row * columns + beat];
-      let guide = stage && row === guideSlot.row && beat === guideSlot.beat;
-      let item = guide ? tutorialActivity : activityAt(row, beat);
-      let label = "Empty slot";
-      circle.class("circle");
-
-      if (item) {
+  let nowSlot = Math.floor(lastMinute / minutesPerSlot);
+  for (let slot = 0; slot < slotCount; slot++) {
+    let circle = circles[slot];
+    let pitch = pitches[slot % pitches.length];
+    let start = slot * minutesPerSlot;
+    let item = displayActivity(slot);
+    let label = clockLabel(start) + "–" + clockLabel(start + minutesPerSlot) + " · " + pitch.name;
+    circle.class("circle");
+    circle.elt.style.color = "";
+    if (slot < nowSlot && !item) circle.addClass("elapsed");
+    if (slot === nowSlot) {
+      circle.addClass("now");
+      circle.attribute("aria-current", "time");
+      label += " · Now";
+    } else {
+      circle.elt.removeAttribute("aria-current");
+    }
+    if (item) {
+      // The orange dot shows the current time, even when it contains a schedule.
+      if (slot !== nowSlot) {
         circle.addClass(item.completedAt ? "completed" : "pending");
         circle.style("color", item.color);
-        label = item.label + (item.completedAt ? ", completed" : ", to do");
-        if (beat === currentBeat) circle.addClass("playing");
-      } else {
-        circle.elt.style.color = "";
       }
-      if (guide) {
-        circle.addClass("guide");
-        if (stage !== "edit") circle.addClass("ripple");
-        if (stage === "intro") label = "Start the tutorial";
-        if (stage === "complete") label = "Complete " + item.label;
-        if (stage === "playing") circle.addClass("playing");
+      let names = [];
+      for (let activity of scheduledSlots[slot]) names.push(activity.label);
+      label += " · " + names.join(", ");
+    }
+    if (item && slot !== nowSlot && Math.floor(slot / pitches.length) === playingColumn) circle.addClass("playing");
+    circle.attribute("aria-label", label);
+    if (item) {
+      let details = [];
+      for (let entry of scheduledSlots[slot]) {
+        details.push(clockLabel(entry.start) + "–" + clockLabel(entry.end) + " · " + entry.label);
       }
-
-      let selected = !stage && !playing && selectedSlot &&
-        selectedSlot.row === row && selectedSlot.beat === beat;
-      circle.elt.tabIndex = stage && !guide ? -1 : 0;
-      if (stage && !guide) circle.attribute("aria-hidden", "true");
-      else circle.elt.removeAttribute("aria-hidden");
-      circle.attribute("aria-label", slotName(row, beat) + ", " + label);
-      circle.attribute("aria-pressed", selected ? "true" : "false");
+      circle.attribute("title", details.join("\n") + "\nRight-click to edit");
+    } else {
+      circle.elt.removeAttribute("title");
     }
   }
 }
 
-function renderActivity() {
-  chooseCircleHint.elt.hidden = Boolean(selectedSlot);
-  activityForm.elt.hidden = !selectedSlot;
-  slotLabel.elt.hidden = !selectedSlot;
-  activityState.elt.hidden = true;
-  if (!selectedSlot) return;
+// Open the form, or complete an activity by clicking one of its dots.
+function toggleEditor() {
+  if (!toolbar.elt.inert) {
+    closeEditor();
+    return;
+  }
+  openEditor("", Math.floor(lastMinute / minutesPerSlot));
+}
 
-  let item = activityAt(selectedSlot.row, selectedSlot.beat);
-  slotLabel.elt.textContent = slotName(selectedSlot.row, selectedSlot.beat);
+function openSlot(slot) {
+  let item = displayActivity(slot);
+  if (!item || !toolbar.elt.inert) {
+    if (!toolbar.elt.inert) showSchedule(item ? item.id : "", slot);
+    return;
+  }
+  let completedAt = null;
+  if (!item.completedAt) completedAt = new Date().toISOString();
+
+  let updated = [];
+  for (let entry of schedules) {
+    if (entry.id === item.id) {
+      let completed = Object.assign({}, entry);
+      completed.completedAt = completedAt;
+      updated.push(completed);
+    } else {
+      updated.push(entry);
+    }
+  }
+  if (storeSchedules(updated) && completedAt) previewNote(slot);
+}
+
+function openEditor(id, slot) {
+  if (playing) stopScore();
+  editorDay = today;
+  mosaic.addClass("drawer-open");
+  toolbar.elt.inert = false;
+  addButton.html("×");
+  addButton.attribute("aria-expanded", "true");
+  addButton.attribute("aria-label", "Close schedule editor");
+  addButton.attribute("title", "Close schedule editor");
+  showSchedule(id, slot);
+  if (guideStage === "now" && !id) showGuide("editor");
+  activityInput.elt.focus({ preventScroll: true });
+}
+
+function closeEditor() {
+  if (guideStage === "editor") showGuide("now");
+  clearScan();
+  mosaic.removeClass("drawer-open");
+  toolbar.elt.inert = true;
+  addButton.html("+");
+  addButton.attribute("aria-expanded", "false");
+  addButton.attribute("aria-label", "Add or edit a schedule");
+  addButton.attribute("title", "Add or edit a schedule");
+  if (toolbar.elt.contains(document.activeElement) || document.activeElement === document.body) {
+    addButton.elt.focus({ preventScroll: true });
+  }
+}
+
+function keyPressed() {
+  if (keyCode === ESCAPE && !toolbar.elt.inert) {
+    closeEditor();
+    return false;
+  }
+}
+
+function findSchedule(id) {
+  for (let item of schedules) {
+    if (item.id === id) return item;
+  }
+}
+
+function showSchedule(id, slot) {
+  clearScan();
+  formResult.elt.textContent = "";
+  editingId = id;
+  let item = findSchedule(id);
+
+  let start = item ? item.start : slot * minutesPerSlot;
+  let end = item ? item.end : start + minutesPerSlot;
+  startInput.value(clockLabel(start));
+  endInput.value(clockLabel(end % minutesPerDay));
+  let color = "#87b5da";
+  if (item && /^#[0-9a-f]{6}$/i.test(item.color)) color = item.color;
   activityInput.value(item ? item.label : "");
-  colorInput.value(item ? item.color : rowColors[selectedSlot.row]);
-  saveButton.html(item ? "Save changes" : "Fill circle");
-  if (item) {
-    activityState.elt.hidden = false;
-    activityState.elt.textContent = item.completedAt ? "Completed" : "To do";
-  }
+  colorInput.value(color);
+  saveButton.html(item ? "Save changes" : "Save schedule");
 }
 
-function toggleToolbar() {
-  setToolbar(toolbar.elt.inert);
-}
-
-function setToolbar(open) {
-  if (open) mosaic.addClass("drawer-open");
-  else {
-    mosaic.removeClass("drawer-open");
-    stopCamera();
-  }
-  toolbar.elt.inert = !open;
-  let label = open ? "Close toolbar" : "Open toolbar";
-  toolbarButton.attribute("aria-label", label);
-  toolbarButton.attribute("aria-expanded", open ? "true" : "false");
-  toolbarButton.attribute("title", label);
-}
-
-async function selectCircle(row, beat) {
-  let stage = mosaic.attribute("data-tutorial");
-  if (stage) {
-    if (row === guideSlot.row && beat === guideSlot.beat) {
-      if (stage === "intro") startTutorial();
-      if (stage === "complete") completeTutorial();
-    }
+function saveSchedule(event) {
+  event.preventDefault();
+  let label = activityInput.value().trim();
+  let start = timeMinutes(startInput.value());
+  let end = timeMinutes(endInput.value()) || minutesPerDay;
+  if (!label || end <= start) {
+    formResult.elt.textContent = !label ? "Enter an activity." :
+      "End time must be after start time. Use 00:00 for the end of the day.";
     return;
   }
 
+  let previous = findSchedule(editingId);
+  let item = {
+    id: previous ? previous.id : "schedule-" + crypto.getRandomValues(new Uint32Array(2)).join("-"),
+    date: editorDay,
+    label: label,
+    start: start,
+    end: end,
+    color: colorInput.value(),
+    completedAt: null
+  };
+
+  if (previous) {
+    item.completedAt = previous.completedAt;
+    if (previous.previousIndex !== undefined) item.previousIndex = previous.previousIndex;
+  }
+
+  let updated = [];
+  for (let entry of schedules) {
+    if (entry.id !== item.id) updated.push(entry);
+  }
+  updated.push(item);
+  if (!storeSchedules(updated)) return;
+  if (guideStage === "editor" && !previous) {
+    showGuide("play");
+    highlightNewSchedule(item);
+  }
+  closeEditor();
+}
+
+function storeSchedules(updated) {
+  try {
+    localStorage.setItem(scheduleKey, JSON.stringify(updated));
+  } catch (error) {
+    formResult.elt.textContent = "Could not save schedules in this browser.";
+    return false;
+  }
   if (playing) stopScore();
-  if (!selectedSlot || selectedSlot.row !== row || selectedSlot.beat !== beat) clearScan();
-  selectedSlot = { row: row, beat: beat };
-  let item = activityAt(row, beat);
-  if (item) {
-    item.completedAt = item.completedAt ? null : new Date().toISOString();
-    saveActivities();
-  }
+  schedules = updated;
+  collectSlots();
   updateCircles();
-  renderActivity();
-  setToolbar(true);
-  if (item && item.completedAt) {
+  return true;
+}
+
+async function previewNote(slot) {
+  try {
     await startAudio();
-    playNote(row, 0.14);
+    if (!playing) playNote(slot % pitches.length, 0.14);
+  } catch (error) {
+    console.warn("Could not play the completion note.", error);
   }
 }
 
-function saveActivity(event) {
-  if (event) event.preventDefault();
-  let label = activityInput.value().trim();
-  if (!label || !selectedSlot) return;
-
-  if (mosaic.attribute("data-tutorial") === "edit") {
-    tutorialActivity = { label: label, color: colorInput.value() };
-    mosaic.attribute("data-tutorial", "complete");
-  } else {
-    if (playing) stopScore();
-    let item = activityAt(selectedSlot.row, selectedSlot.beat);
-    if (!item) {
-      item = { row: selectedSlot.row, beat: selectedSlot.beat, completedAt: null };
-      activities.push(item);
-    }
-    item.label = label;
-    item.color = colorInput.value();
-    saveActivities();
-    renderActivity();
-  }
-
-  clearScan();
-  setToolbar(false);
-  updateCircles();
-  renderPlaybackButton();
-  circles[selectedSlot.row * columns + selectedSlot.beat].elt.focus({ preventScroll: true });
-}
-
-function startTutorial() {
-  mosaic.attribute("data-tutorial", "edit");
-  selectedSlot = guideSlot;
-  updateCircles();
-  renderActivity();
-  activityInput.value("");
-  colorInput.value(rowColors[guideSlot.row]);
-  saveButton.html("Fill circle");
-  setToolbar(true);
-  toolbar.elt.focus({ preventScroll: true });
-}
-
-async function completeTutorial() {
-  mosaic.attribute("data-tutorial", "playing");
-  tutorialActivity.row = guideSlot.row;
-  tutorialActivity.beat = guideSlot.beat;
-  while (activityAt(tutorialActivity.row, tutorialActivity.beat)) tutorialActivity.beat++;
-  tutorialActivity.completedAt = new Date().toISOString();
-  activities.push(tutorialActivity);
-  saveActivities();
-  updateCircles();
-  renderPlaybackButton();
-
-  await startAudio();
-  setTimeout(function () {
-    alert("Task complete! ♪");
-    playNote(tutorialActivity.row, 0.14);
-    setTimeout(finishTutorial, 600);
-  }, 30);
-}
-
-function finishTutorial() {
-  localStorage.setItem(tutorialKey, "yes");
-  mosaic.elt.removeAttribute("data-tutorial");
-  selectedSlot = undefined;
-  renderGrid();
-  renderActivity();
-  renderPlaybackButton();
-  circles[guideSlot.row * columns + guideSlot.beat].elt.focus({ preventScroll: true });
-}
-
-function toggleScan() {
-  scanTools.elt.hidden = !scanTools.elt.hidden;
-  scanButton.attribute("aria-expanded", scanTools.elt.hidden ? "false" : "true");
-  if (scanTools.elt.hidden) stopCamera();
-}
-
+// Photo upload and camera
 function clearScan() {
-  scanNumber++;
   stopCamera();
-  scanTools.elt.hidden = true;
-  scanButton.attribute("aria-expanded", "false");
+  scanNumber++;
   scanPreview.elt.removeAttribute("src");
   scanPreview.elt.hidden = true;
   scanResult.elt.textContent = "";
@@ -424,21 +445,96 @@ async function describeFrame(imageURL) {
   stopCamera();
   scanPreview.attribute("src", imageURL);
   scanPreview.elt.hidden = false;
-  scanResult.elt.textContent = "";
-  let number = ++scanNumber;
+  scanResult.elt.textContent = "Reading image…";
+  // Opening another draft invalidates a scan that is still running.
+  scanNumber++;
+  let number = scanNumber;
   let originalText = activityInput.value();
-  if (!pipeline) pipeline = loadCaptionModel();
-  let model = await pipeline;
-  if (number !== scanNumber) return;
-  let result = await model(imageURL);
-  if (number !== scanNumber) return;
+  if (await readScheduleImage(imageURL, number) || number !== scanNumber) return;
+  try {
+    if (!pipeline) {
+      pipeline = loadCaptionModel().catch(function (error) {
+        pipeline = undefined;
+        throw error;
+      });
+    }
+    let model = await pipeline;
+    if (number !== scanNumber) return;
+    let result = await model(imageURL);
+    if (number !== scanNumber) return;
 
-  let caption = result[0].generated_text;
-  let suggestion = suggestedActivity(caption);
-  scanResult.elt.textContent = "Model sees: " + caption + ". Suggested: " + suggestion + ".";
-  if (activityInput.value() === originalText) {
-    activityInput.value(suggestion);
-    if (mosaic.attribute("data-tutorial") === "edit") saveActivity();
+    let caption = result[0].generated_text;
+    let suggestion = suggestedActivity(caption);
+    scanResult.elt.textContent = "Model sees: " + caption + ". Suggested: " + suggestion + ".";
+    if (activityInput.value() === originalText) activityInput.value(suggestion);
+  } catch (error) {
+    if (number === scanNumber) {
+      scanResult.elt.textContent = "Could not read the image. Try again or enter the activity.";
+    }
+    console.warn("Image recognition failed.", error);
+  }
+}
+
+function loadScheduleReader() {
+  if (ocrLibrary) return ocrLibrary;
+  ocrLibrary = new Promise(function (resolve, reject) {
+    let script = document.createElement("script");
+    script.src = ocrURL;
+    script.onload = resolve;
+    script.onerror = function () {
+      script.remove();
+      ocrLibrary = undefined;
+      reject(new Error("Could not load the schedule image reader."));
+    };
+    document.head.append(script);
+  });
+  return ocrLibrary;
+}
+
+async function readScheduleImage(imageURL, number) {
+  let original = { label: activityInput.value(), start: startInput.value(), end: endInput.value() };
+  let worker;
+  try {
+    await loadScheduleReader();
+    if (number !== scanNumber) return;
+    worker = await window.Tesseract.createWorker(["eng", "chi_sim"]);
+    if (number !== scanNumber) return;
+    let result = await worker.recognize(imageURL);
+    if (number !== scanNumber) return;
+    let draft = scheduleFromText(result.data.text);
+    if (!draft) return false;
+    if (startInput.value() === original.start) startInput.value(draft.start);
+    if (endInput.value() === original.end) endInput.value(draft.end);
+    if (draft.label && activityInput.value() === original.label) activityInput.value(draft.label);
+    scanResult.elt.textContent = "Found " + draft.start + "–" + draft.end + ". Review the draft before saving.";
+    return true;
+  } catch (error) {
+    console.warn("Schedule image recognition failed.", error);
+  } finally {
+    if (worker) await worker.terminate();
+  }
+}
+
+function scheduleFromText(text) {
+  let lines = [];
+  for (let line of text.normalize("NFKC").split(/\r?\n/)) {
+    let trimmed = line.trim();
+    if (trimmed) lines.push(trimmed);
+  }
+  // Look for one clock range such as 09:30–10:20, then read its activity.
+  let timeRange = /(?<!\d)([01]?\d|2[0-3])\s*:\s*([0-5]\d)\s*(?:[-–—~～−至]|\bto\b)\s*([01]?\d|2[0-4])\s*:\s*([0-5]\d)(?!\d)/i;
+
+  for (let i = 0; i < lines.length; i++) {
+    let range = lines[i].match(timeRange);
+    if (!range) continue;
+    let start = Number(range[1]) * 60 + Number(range[2]);
+    let end = Number(range[3]) * 60 + Number(range[4]);
+    if (end === 0) end = minutesPerDay;
+    if (end > minutesPerDay || end <= start) continue;
+    let inlineLabel = lines[i].replace(timeRange, " ").replace(/^[\s:|·-]+|[\s:|·-]+$/g, "");
+    let label = inlineLabel || lines[i + 1] || lines[i - 1] || "";
+    if (timeRange.test(label)) label = "";
+    return { start: clockLabel(start), end: clockLabel(end % minutesPerDay), label: label.slice(0, 100) };
   }
 }
 
@@ -492,12 +588,15 @@ function stopNote(row) {
 }
 
 function renderPlaybackButton() {
-  let active = playing || mosaic.attribute("data-tutorial") === "playing";
-  let label = active ? "Stop playback" : "Play score";
-  playButton.html(active ? "■" : "▶");
+  let label = playing ? "Stop playback" : "Play score";
+  playButton.html(playing ? "■" : "▶");
   playButton.attribute("aria-label", label);
   playButton.attribute("title", label);
-  playButton.elt.disabled = Boolean(mosaic.attribute("data-tutorial")) || activities.length === 0;
+  let hasNotes = false;
+  for (let items of scheduledSlots) {
+    if (items.length > 0) hasNotes = true;
+  }
+  playButton.elt.disabled = startingPlayback || !hasNotes;
 }
 
 async function togglePlayback() {
@@ -505,37 +604,125 @@ async function togglePlayback() {
     stopScore();
     return;
   }
-  await startAudio();
-  playing = true;
-  lastBeat = 0;
-  for (let item of activities) lastBeat = Math.max(lastBeat, item.beat);
-  viewport.elt.scrollLeft = 0;
-  startTime = getAudioContext().currentTime;
+
+  startingPlayback = true;
   renderPlaybackButton();
+  try {
+    await startAudio();
+    playbackSlots = [];
+    // Include a column once if at least one of its eight dots has an activity.
+    let columnCount = slotCount / pitches.length;
+    for (let column = 0; column < columnCount; column++) {
+      let firstSlot = column * pitches.length;
+      for (let row = 0; row < pitches.length; row++) {
+        if (scheduledSlots[firstSlot + row].length > 0) {
+          playbackSlots.push(column);
+          break;
+        }
+      }
+    }
+    playbackIndex = 0;
+    nextNoteTime = getAudioContext().currentTime;
+    playing = playbackSlots.length > 0;
+    if (playing && guideStage === "play") finishGuide();
+    if (playing && !toolbar.elt.inert) closeEditor();
+  } catch (error) {
+    console.warn("Could not start playback.", error);
+  } finally {
+    startingPlayback = false;
+    renderPlaybackButton();
+  }
 }
 
 function draw() {
+  // The progress follows the wall clock, while sound uses the audio clock.
+  if (frameCount % 30 === 0) updateClock();
   if (!playing) return;
-  let beat = Math.floor((getAudioContext().currentTime - startTime) / beatLength);
-  if (beat > lastBeat) {
+  let time = getAudioContext().currentTime;
+  if (time < nextNoteTime) return;
+  if (playbackIndex === playbackSlots.length) {
     stopScore();
-  } else if (beat !== currentBeat) {
-    currentBeat = beat;
-    for (let item of activities) {
-      if (item.beat === beat) playNote(item.row, 0.10);
-    }
-    updateCircles();
-    let rightEdge = (beat + 1) * score.elt.offsetWidth / columns;
-    if (rightEdge > viewport.elt.scrollLeft + viewport.elt.clientWidth) {
-      viewport.elt.scrollLeft = rightEdge - viewport.elt.clientWidth;
-    }
+    return;
   }
+  playingColumn = playbackSlots[playbackIndex];
+  playbackIndex++;
+  nextNoteTime = time + beatLength;
+  let first = playingColumn * pitches.length;
+  for (let row = 0; row < pitches.length; row++) {
+    if (scheduledSlots[first + row].length) playNote(row, 0.10);
+  }
+  updateCircles();
+  circles[first].elt.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 function stopScore() {
   playing = false;
-  currentBeat = -1;
+  playingColumn = -1;
   for (let row = 0; row < pitches.length; row++) stopNote(row);
   renderPlaybackButton();
   updateCircles();
 }
+
+// First-use tips
+function guideFinished() {
+  try {
+    return localStorage.getItem(guideKey) === "yes";
+  } catch (error) {
+    return false;
+  }
+}
+
+function showGuide(stage) {
+  let messages = {
+    now: "Each dot is 10 minutes. The orange dot is now. Use + to add your first activity.",
+    editor: "Try planning something small, like 20 minutes to sketch an idea.",
+    play: "Press play to hear your schedule. Dots in the same column sound together."
+  };
+  guideStage = stage;
+  guide.dataset.stage = stage;
+  if (stage === "editor") toolbar.elt.prepend(guide);
+  else mosaic.elt.append(guide);
+  guideMessage.textContent = messages[stage];
+  guide.hidden = false;
+  positionGuide();
+}
+
+function positionGuide() {
+  if (guideStage !== "now" && guideStage !== "play") return;
+  let height = guide.offsetHeight;
+  if (guideStage === "now") {
+    let grid = score.elt.getBoundingClientRect();
+    let dot = circles[0].elt.getBoundingClientRect();
+    guide.style.left = dot.left + "px";
+    guide.style.top = (grid.top - height - 12) + "px";
+    return;
+  }
+
+  let box = playButton.elt.getBoundingClientRect();
+  let width = guide.offsetWidth;
+  guide.style.left = Math.max(16, Math.min(windowWidth - width - 16, box.right - width)) + "px";
+  guide.style.top = Math.max(16, Math.min(windowHeight - height - 16, box.top - height - 12)) + "px";
+}
+
+function finishGuide() {
+  guideStage = "";
+  guide.hidden = true;
+  try {
+    localStorage.setItem(guideKey, "yes");
+  } catch (error) {
+    console.warn("Could not save the guide preference.", error);
+  }
+}
+
+function highlightNewSchedule(item) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  let start = Math.floor(item.start / minutesPerSlot);
+  let end = Math.ceil(item.end / minutesPerSlot);
+  for (let slot = start; slot < end; slot++) {
+    let dot = circles[slot].elt;
+    if (!dot.classList.contains("now")) {
+      dot.animate([{ filter: "brightness(1.6)" }, { filter: "brightness(1)" }], 700);
+    }
+  }
+}
+

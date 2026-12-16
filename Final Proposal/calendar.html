@@ -9,58 +9,77 @@
   <script src="https://cdn.jsdelivr.net/npm/p5.sound@0.4.1/dist/p5.sound.min.js"></script>
 </head>
 <body>
-  <main id="mosaic" data-tutorial="intro">
+  <main id="mosaic">
     <header class="controls">
-      <ul class="legend" aria-label="Circle legend">
-        <li><span class="circle" aria-hidden="true"></span>Empty slot</li>
-        <li><span class="circle pending example" aria-hidden="true"></span>To do</li>
-        <li><span class="circle completed example" aria-hidden="true"></span>Completed</li>
-      </ul>
-      <button id="play" class="icon-button" type="button" aria-label="Play score" title="Play score" disabled>▶</button>
+      <p id="day-progress"></p>
+      <button id="add-activity" class="icon-button" type="button" aria-label="Add or edit a schedule"
+        aria-expanded="false" aria-controls="tools" title="Add or edit a schedule">+</button>
     </header>
 
     <div class="drawer">
-      <button id="hide-tools" class="icon-button" type="button" aria-label="Open toolbar" aria-expanded="false" aria-controls="tools" title="Open toolbar">
-        <span class="toolbar-icon" aria-hidden="true">
-          <span class="top-line"></span>
-          <span class="middle-line"></span>
-          <span class="bottom-line"></span>
-        </span>
-      </button>
-      <aside id="tools" class="toolbar" aria-label="Activity toolbar" tabindex="-1" inert>
-        <p id="choose-circle" class="hint">Select a circle to add an activity.</p>
-        <section class="activity-panel" aria-label="Selected circle">
-          <p id="slot-label" class="hint" hidden></p>
-          <p id="activity-state" class="hint" hidden></p>
-          <form id="activity-form" hidden>
-            <label for="activity">Activity</label>
-            <textarea id="activity" rows="3" required maxlength="100" placeholder="Wash my mug"></textarea>
-            <button id="scan" type="button" aria-controls="scan-tools" aria-expanded="false">Scan</button>
-            <div id="scan-tools" hidden>
-              <div class="scan-controls">
-                <button id="choose-photo" type="button">Choose photo</button>
-                <button id="open-camera" type="button">Open camera</button>
-                <button id="take-photo" type="button" hidden>Take photo</button>
-              </div>
+      <aside id="tools" class="toolbar" aria-label="Schedule editor" inert>
+        <form id="activity-form">
+          <div class="time-fields">
+            <label for="start-time">Start
+              <input id="start-time" type="time" required>
+            </label>
+            <label for="end-time">End
+              <input id="end-time" type="time" required>
+            </label>
+          </div>
+          <label for="activity">Activity</label>
+          <textarea id="activity" rows="3" required maxlength="100" placeholder="Wash my mug"></textarea>
+          <div id="scan-tools">
+            <div class="scan-controls">
+              <button id="choose-photo" type="button">Choose photo</button>
+              <button id="open-camera" type="button">Open camera</button>
+              <button id="take-photo" type="button" hidden>Take photo</button>
             </div>
-            <img id="scan-preview" alt="Scanned object" hidden>
-            <p id="scan-result" class="hint" role="status"></p>
-            <div class="form-actions">
-              <label class="color-field" for="activity-color">Color
-                <input id="activity-color" type="color" value="#23738e">
-              </label>
-              <button id="save-activity" type="submit">Fill circle</button>
-            </div>
-          </form>
-        </section>
+          </div>
+          <img id="scan-preview" alt="Scanned object" hidden>
+          <p id="scan-result" class="hint" role="status"></p>
+          <div class="activity-options">
+            <label class="color-field" for="activity-color">Color
+              <input id="activity-color" type="color" value="#87b5da">
+            </label>
+          </div>
+          <div class="form-actions">
+            <button id="save-activity" type="submit">Save schedule</button>
+          </div>
+          <p id="form-result" class="hint" role="status"></p>
+        </form>
       </aside>
     </div>
 
-    <section class="board" aria-label="Score">
-      <div id="score-viewport" class="score-viewport">
-        <div id="score-grid" class="score-grid" aria-label="Pick a note and beat"></div>
+    <section class="board" aria-label="Today's score">
+      <div class="score-viewport">
+        <div class="score-layout">
+          <div class="score-times" aria-hidden="true">
+            <span>00:00</span><span>04:00</span><span>08:00</span>
+            <span>12:00</span><span>16:00</span><span>20:00</span>
+          </div>
+          <div class="score-pitches" aria-hidden="true">
+            <span>Do</span><span>Re</span><span>Mi</span><span>Fa</span>
+            <span>Sol</span><span>La</span><span>Ti</span><span>Do ↑</span>
+          </div>
+          <div id="score-grid" class="score-grid" aria-label="144 ten-minute intervals"></div>
+        </div>
       </div>
     </section>
+    <footer class="score-footer">
+      <ul class="legend" aria-label="Circle legend">
+        <li><span class="circle" aria-hidden="true"></span>Upcoming</li>
+        <li><span class="circle elapsed" aria-hidden="true"></span>Elapsed</li>
+        <li><span class="circle now" aria-hidden="true"></span>Now</li>
+        <li><span class="circle pending example" aria-hidden="true"></span>Scheduled</li>
+        <li><span class="circle completed example" aria-hidden="true"></span>Completed</li>
+      </ul>
+      <button id="play" class="icon-button" type="button" aria-label="Play score" title="Play score" disabled>▶</button>
+    </footer>
+    <aside id="first-guide" aria-label="Getting started" hidden>
+      <p id="guide-message" role="status"></p>
+      <button id="skip-guide" type="button">Skip tips</button>
+    </aside>
   </main>
   <script src="sketch.js"></script>
 </body>
